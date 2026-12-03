@@ -190,6 +190,11 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 	}
 	s.h.x.Store(x)
 	ok, latency := probe(ctx, x, "1.1.1.1")
+	if !ok && ctx.Err() == nil {
+		// One retry: a chained or busy server can miss the first window, especially right
+		// after the previous session's connections were torn down.
+		ok, latency = probe(ctx, x, "1.1.1.1")
+	}
 	if !ok {
 		return errors.New("the server did not respond (it may be down, blocked, or the link may be wrong)")
 	}

@@ -69,3 +69,7 @@ export function TestAll() {
 export function UpdateRules() {
   return window['go']['main']['App']['UpdateRules']();
 }
+
+export function Version() {
+  return window['go']['main']['App']['Version']();
+}

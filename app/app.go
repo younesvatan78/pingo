@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"paya/internal/api"
+	"paya/internal/version"
 )
 
 // App is the bridge between the window and the Paya service. It holds no state of its own:
@@ -190,3 +191,6 @@ func (a *App) Logs() ([]string, error) {
 func (a *App) SetKillSwitch(on bool) error {
 	return a.call(10*time.Second, "updateSettings", map[string]any{"killSwitch": on}, nil)
 }
+
+// Version is the Paya version this window was built as.
+func (a *App) Version() string { return version.Version }

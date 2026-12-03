@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -16,6 +17,7 @@ import (
 
 	"paya/internal/killswitch"
 	"paya/internal/service"
+	"paya/internal/version"
 )
 
 func isService() bool {
@@ -28,7 +30,7 @@ func runService(ctx context.Context, extra io.Writer) error {
 	if err != nil {
 		return err
 	}
-	log.Info("paya service starting", "data", dataDir(), "pid", os.Getpid())
+	log.Info("paya service starting", "version", version.Version, "data", dataDir(), "pid", os.Getpid())
 	s, err := service.New(dataDir(), log)
 	if err != nil {
 		log.Error("start failed", "err", err)
@@ -85,17 +87,27 @@ func install() error {
 		return fmt.Errorf("open service manager (run as administrator): %w", err)
 	}
 	defer m.Disconnect()
-	if s, err := m.OpenService(serviceName); err == nil {
-		s.Close()
-		return errors.New("already installed; run uninstall first")
-	}
-	s, err := m.CreateService(serviceName, exe, mgr.Config{
-		StartType:   mgr.StartAutomatic,
-		DisplayName: displayName,
-		Description: description,
-	})
-	if err != nil {
-		return fmt.Errorf("create service: %w", err)
+	cfg := mgr.Config{StartType: mgr.StartAutomatic, DisplayName: displayName, Description: description}
+	s, err := m.OpenService(serviceName)
+	if err == nil {
+		// Already installed (an upgrade, or a reinstall from another folder): point it at
+		// this exe and refresh its settings.
+		stopService(s)
+		old, err := s.Config()
+		if err != nil {
+			s.Close()
+			return fmt.Errorf("read service config: %w", err)
+		}
+		cfg.BinaryPathName = `"` + exe + `"`
+		cfg.ServiceType, cfg.ErrorControl, cfg.ServiceStartName = old.ServiceType, old.ErrorControl, old.ServiceStartName
+		if err := s.UpdateConfig(cfg); err != nil {
+			s.Close()
+			return fmt.Errorf("update service: %w", err)
+		}
+	} else {
+		if s, err = m.CreateService(serviceName, exe, cfg); err != nil {
+			return fmt.Errorf("create service: %w", err)
+		}
 	}
 	defer s.Close()
 	// Restart after a crash: 1s, 2s, then 5s; the failure count resets after an hour.
@@ -113,6 +125,45 @@ func install() error {
 	return nil
 }
 
+// stop stops the service and waits for it (installers run this before replacing files).
+func stop() error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return fmt.Errorf("open service manager (run as administrator): %w", err)
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(serviceName)
+	if err != nil {
+		return nil // not installed: nothing to stop
+	}
+	defer s.Close()
+	// An installer is about to replace the files: ask the next start to reconnect if the
+	// tunnel was up, as after a crash.
+	os.WriteFile(filepath.Join(dataDir(), service.UpgradeMarker), nil, 0o600)
+	return stopService(s)
+}
+
+// stopService asks the service to stop and waits up to 20 s for it to exit.
+func stopService(s *mgr.Service) error {
+	st, err := s.Control(svc.Stop)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
+			return nil
+		}
+		return fmt.Errorf("stop service: %w", err)
+	}
+	for i := 0; i < 40 && st.State != svc.Stopped; i++ {
+		time.Sleep(500 * time.Millisecond)
+		if st, err = s.Query(); err != nil {
+			return err
+		}
+	}
+	if st.State != svc.Stopped {
+		return errors.New("the service did not stop in time")
+	}
+	return nil
+}
+
 func uninstall() error {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -124,15 +175,8 @@ func uninstall() error {
 		return errors.New("not installed")
 	}
 	defer s.Close()
-	if st, err := s.Control(svc.Stop); err == nil {
-		for i := 0; i < 30 && st.State != svc.Stopped; i++ {
-			time.Sleep(500 * time.Millisecond)
-			if st, err = s.Query(); err != nil {
-				break
-			}
-		}
-	} else if !errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
-		return fmt.Errorf("stop service: %w", err)
+	if err := stopService(s); err != nil {
+		return err
 	}
 	if err := s.Delete(); err != nil {
 		return fmt.Errorf("delete service: %w", err)

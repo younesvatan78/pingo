@@ -35,3 +35,5 @@ export function State():Promise<json.RawMessage>;
 export function TestAll():Promise<void>;
 
 export function UpdateRules():Promise<void>;
+
+export function Version():Promise<string>;

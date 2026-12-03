@@ -202,3 +202,23 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   connecting. An empty or broken reply never wipes the server list (it was already an error).
 - **Tray**: warns when a subscription expires within 3 days or has 90% of its data used. The
   window starts the tray if it is not running.
+
+## M6 progress (2026-12-04)
+
+- **Installer** (`installer/paya.nsi`, NSIS 3; `scripts/package-windows.sh` builds everything into
+  `build/PayaSetup-<version>.exe` + `SHA256SUMS.txt`): per-machine install into Program Files,
+  service registered (`paya-service install` is idempotent and re-points an existing service),
+  tray in HKLM Run, Start menu + desktop shortcuts, Apps & features entry, WebView2 bootstrapper
+  run only when the runtime is missing. Upgrades: `paya-service stop` leaves an `upgrading` marker
+  so the new service reconnects if it was connected. Uninstall removes the service, kill switch
+  filters, Run key and shortcuts, and asks whether to delete `%ProgramData%\Paya` (silent: kept).
+  Verified on the PC: silent install, uninstall and reinstall; servers and settings survived.
+- **Version**: `VERSION` file -> `-X paya/internal/version.Version`, window file properties, About line.
+- **Icon**: `scripts/icongen` draws it (firouzeh rounded square, white ring and dot), replacing
+  the Wails default.
+- **CI**: `.github/workflows/ci.yml` (vet incl. GOOS=windows, tests); `release.yml` builds and
+  publishes on `v*` tags. Signing is wired but off: set repository secrets
+  `PAYA_SIGN_PFX_BASE64` and `PAYA_SIGN_PASSWORD` (osslsigncode, SHA-256, DigiCert timestamp).
+  Certificate options: SignPath Foundation (free for OSS, review needed), Certum Open Source
+  code signing (cheap, smart card), Azure Trusted Signing (monthly fee; limited eligibility).
+- Connect probe retries once (fixes "server did not respond" during rapid switching).

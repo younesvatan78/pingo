@@ -1,0 +1,41 @@
+name: Release
+
+# Push a tag like v0.2.0 to build and publish a release. The version is the tag without "v".
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y nsis osslsigncode
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+      - name: Build and package
+        env:
+          VERSION: ${{ github.ref_name }}
+          # Optional code signing: a base64 PFX and its password as repository secrets.
+          PAYA_SIGN_PFX_BASE64: ${{ secrets.PAYA_SIGN_PFX_BASE64 }}
+          PAYA_SIGN_PASSWORD: ${{ secrets.PAYA_SIGN_PASSWORD }}
+        run: |
+          export VERSION=${VERSION#v}
+          scripts/package-windows.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" --title "Paya $V" --generate-notes \
+            "build/PayaSetup-$V.exe" build/SHA256SUMS.txt

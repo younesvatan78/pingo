@@ -26,6 +26,10 @@ import (
 	"paya/internal/subscription"
 )
 
+// UpgradeMarker, in the data folder, tells the next start that the service was stopped
+// for an upgrade, so it reconnects if it was connected.
+const UpgradeMarker = "upgrading"
+
 const (
 	defaultSubInterval = 12 * time.Hour
 	subCheckEvery      = 15 * time.Minute
@@ -101,15 +105,24 @@ func (s *Service) Run(ctx context.Context) error {
 	marker := filepath.Join(s.dataDir, "running")
 	_, statErr := os.Stat(marker)
 	crashed := statErr == nil
+	upgradeMarker := filepath.Join(s.dataDir, UpgradeMarker)
+	upgraded := false
+	if _, err := os.Stat(upgradeMarker); err == nil {
+		upgraded = true // stopped only to be replaced: carry on as before
+		os.Remove(upgradeMarker)
+	}
 	os.WriteFile(marker, nil, 0o600)
 	defer os.Remove(marker)
 
 	// With the kill switch on, being connected at shutdown means "stay connected": the
 	// filters are still in place, so reconnect rather than leave the computer offline.
 	set := s.store.Snapshot().Settings
-	if set.WasOn && (set.AutoConnect || crashed || set.KillSwitch) {
-		if crashed {
+	if set.WasOn && (set.AutoConnect || crashed || upgraded || set.KillSwitch) {
+		switch {
+		case crashed:
 			s.log.Warn("previous run ended unexpectedly; reconnecting")
+		case upgraded:
+			s.log.Info("restarted after an upgrade; reconnecting")
 		}
 		s.wantOn.Store(true)
 		s.guard()

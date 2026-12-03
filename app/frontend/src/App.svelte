@@ -43,7 +43,7 @@
     daysLeft: (d) => d === 1 ? '1 day left' : `${d} days left`,
     expired: 'Expired',
     updated: 'Updated',
-    about: 'Paya 0.1 · free and open source (GPL-3.0)',
+    about: (v) => `Paya ${v} · free and open source (GPL-3.0)`,
     modeLabel: 'Route',
     modeGlobal: 'All traffic',
     modeBypass: 'Iran direct',
@@ -84,6 +84,7 @@
   let rules = $state('')          // Iran rules download time (ISO), '' if none
   let blocking = $state(false)    // the kill switch is holding traffic
   let logLines = $state([])
+  let appVersion = $state('')
 
   const st = $derived(status.state)
   const on = $derived(st === 'connected')
@@ -110,6 +111,7 @@
 
   onMount(() => {
     load()
+    Paya.Version().then((v) => (appVersion = v))
     const offs = [
       EventsOn('state', apply),
       EventsOn('status', (s) => (status = s)),
@@ -442,7 +444,7 @@
       {/if}
       <div class="foot">
         <button class="link small" onclick={openLogs}>{t.logs}</button>
-        <p class="fine">{t.about}</p>
+        <p class="fine">{t.about(appVersion)}</p>
       </div>
     </section>
 

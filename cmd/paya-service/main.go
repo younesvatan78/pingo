@@ -4,6 +4,8 @@
 //	paya-service install     register and start the Windows service (admin)
 //	paya-service uninstall   stop and remove it (admin)
 //	paya-service run         run in this console (debugging; Ctrl+C to stop)
+//	paya-service stop        stop the service and wait for it (admin; used by the installer)
+//	paya-service version     print the version
 //	paya-service killswitch-off   remove the kill switch filters (admin; emergency)
 package main
 
@@ -19,6 +21,7 @@ import (
 	"sync"
 
 	"paya/internal/killswitch"
+	"paya/internal/version"
 )
 
 const (
@@ -49,6 +52,10 @@ func main() {
 		err = install()
 	case "uninstall":
 		err = uninstall()
+	case "stop":
+		err = stop()
+	case "version":
+		fmt.Println(version.Version)
 	case "killswitch-off":
 		err = killswitch.Disable()
 		if err == nil {
@@ -62,11 +69,11 @@ func main() {
 		if isService() {
 			err = runAsService()
 		} else {
-			fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | run | killswitch-off")
+			fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | stop | run | version | killswitch-off")
 			os.Exit(2)
 		}
 	default:
-		fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | run")
+		fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | stop | run | version | killswitch-off")
 		os.Exit(2)
 	}
 	if err != nil {
