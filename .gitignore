@@ -1,2 +1,6 @@
-build/
+/build/
 *.local.json
+app/build/bin/
+app/frontend/node_modules/
+app/frontend/dist/
+app/frontend/package.json.md5

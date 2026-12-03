@@ -1,0 +1,88 @@
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("./assets/fonts/Vazirmatn-wght.woff2") format("woff2-variations"),
+       url("./assets/fonts/Vazirmatn-wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  /* Firouzeh (turquoise) means "connected" and nothing else. */
+  --firouzeh: #159c94;
+  --firouzeh-soft: #d5eeec;
+  --lapis: #2b4c9b;
+  --saffron: #b97f0c;
+  --pomegranate: #b8433a;
+
+  --bg: #edf1f0;
+  --surface: #ffffff;
+  --ink: #1a2422;
+  --ink-2: #55625f;
+  --ink-3: #8a9693;
+  --line: #d9e1df;
+  --track: #dde4e2;
+  --knob: #ffffff;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --firouzeh: #2bb5ac;
+    --firouzeh-soft: #163b3b;
+    --lapis: #8ea9ec;
+    --saffron: #e2ac3f;
+    --pomegranate: #e4776d;
+
+    --bg: #17202b;
+    --surface: #1f2a36;
+    --ink: #e7edf0;
+    --ink-2: #a9b6bf;
+    --ink-3: #74828d;
+    --line: #2c3a48;
+    --track: #2c3a48;
+    --knob: #e7edf0;
+
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Vazirmatn", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+#app { height: 100%; }
+
+button, input, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lapis);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

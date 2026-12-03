@@ -118,3 +118,25 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   rejected (fast fallback), while IPv6 stays captured (no leak). Verified: SS server -> v4-only,
   sites OK; an IPv6-capable server -> IPv6 kept, google over v6 OK.
 - Test only on the Windows PC.
+
+## M3 progress (2026-12-03)
+
+- `internal/store`: servers, subscriptions and settings in `%ProgramData%\Paya\paya.json`
+  (atomic writes; a corrupt file is set aside as `.broken-*`). A subscription refresh keeps
+  server IDs (matched by link, then by name), so the selection survives updates.
+- `internal/api`: newline-delimited JSON over the named pipe `\\.\pipe\paya`
+  (SYSTEM and admins full, interactive users read/write). `watch` streams `state`, `status`
+  (every 1 s while connected and someone watches) and `data` events.
+- `internal/service` + `cmd/paya-service`: Windows service (auto start, restart on crash
+  2 s / 5 s / 30 s), log at `%ProgramData%\Paya\logs\service.log` (4 MB, one old file kept),
+  subscription auto-update (12 h default), latency tests 6 at a time, connect at boot if it
+  was connected at shutdown. `paya-service install|uninstall|run`.
+- `cmd/payactl`: CLI for the service (status, add, add-sub, test, connect, ...).
+- `app/`: Wails v2 + Svelte 5 window (its own Go module). It only talks to the service;
+  closing it leaves the tunnel up. One paste box takes a subscription URL or share links
+  (clipboard pre-filled). Strings are in one table for a later Persian/RTL version.
+  Build: `cd app && wails build -platform windows/amd64 -trimpath -ldflags "-s -w"`.
+- Memory on the PC: service 20 MB working set at idle; window: Paya.exe 64 MB plus
+  WebView2 (6 processes, 177 MB private). WebView2 is gone when the window is closed;
+  M4's tray makes that the normal state. The service frees OS memory after latency
+  tests and disconnects.

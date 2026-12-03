@@ -1,0 +1,30 @@
+//go:build !windows
+
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+
+	"paya/internal/service"
+)
+
+// Non-Windows builds exist only so the code compiles and the API can be exercised in
+// development; the tunnel itself is Windows-only.
+
+func isService() bool     { return false }
+func runAsService() error { return errors.New("not supported on this OS") }
+func install() error      { return errors.New("not supported on this OS") }
+func uninstall() error    { return errors.New("not supported on this OS") }
+func runService(ctx context.Context, extra io.Writer) error {
+	log, err := logger(extra)
+	if err != nil {
+		return err
+	}
+	s, err := service.New(dataDir(), log)
+	if err != nil {
+		return err
+	}
+	return s.Run(ctx)
+}

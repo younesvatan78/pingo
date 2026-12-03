@@ -1,0 +1,49 @@
+// Paya is the window of the Paya VPN client. It talks to the Paya service, which owns the
+// tunnel; closing the window does not disconnect.
+package main
+
+import (
+	"embed"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+func main() {
+	app := NewApp()
+	err := wails.Run(&options.App{
+		Title:     "Paya",
+		Width:     400,
+		Height:    680,
+		MinWidth:  360,
+		MinHeight: 540,
+		AssetServer: &assetserver.Options{
+			Assets: assets,
+		},
+		// Matches the page background in both themes closely enough to avoid a flash.
+		BackgroundColour: &options.RGBA{R: 237, G: 241, B: 240, A: 1},
+		OnStartup:        app.startup,
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "paya-vpn-window-6f1d2c",
+			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
+				runtime.WindowUnminimise(app.ctx)
+				runtime.WindowShow(app.ctx)
+			},
+		},
+		Windows: &windows.Options{
+			Theme:                windows.SystemDefault,
+			DisableWindowIcon:    false,
+			WebviewIsTransparent: false,
+		},
+		Bind: []interface{}{app},
+	})
+	if err != nil {
+		println("Error:", err.Error())
+	}
+}

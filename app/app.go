@@ -1,0 +1,160 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"paya/internal/api"
+)
+
+// App is the bridge between the window and the Paya service. It holds no state of its own:
+// everything comes from the service, so closing the window never affects the tunnel.
+type App struct {
+	ctx context.Context
+
+	mu sync.Mutex
+	cl *api.Client
+}
+
+func NewApp() *App { return &App{} }
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	go a.watchLoop()
+}
+
+// watchLoop keeps a live event stream from the service and forwards it to the page as
+// "state", "status" and "data" events, plus "service" (true/false) for reachability.
+func (a *App) watchLoop() {
+	for a.ctx.Err() == nil {
+		conn, err := api.Dial(a.ctx)
+		if err != nil {
+			runtime.EventsEmit(a.ctx, "service", false)
+			sleep(a.ctx, 2*time.Second)
+			continue
+		}
+		runtime.EventsEmit(a.ctx, "service", true)
+		api.Watch(a.ctx, conn, func(ev string, data json.RawMessage) {
+			runtime.EventsEmit(a.ctx, ev, data)
+		})
+		runtime.EventsEmit(a.ctx, "service", false)
+		sleep(a.ctx, time.Second)
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
+}
+
+// call runs one API method, (re)connecting to the service as needed.
+func (a *App) call(timeout time.Duration, method string, params, out any) error {
+	a.mu.Lock()
+	cl := a.cl
+	if cl != nil {
+		select {
+		case <-cl.Done():
+			cl = nil
+		default:
+		}
+	}
+	if cl == nil {
+		conn, err := api.Dial(a.ctx)
+		if err != nil {
+			a.mu.Unlock()
+			return errors.New("the Paya service is not running. Reinstall Paya or start the service from Windows Services.")
+		}
+		cl = api.NewClient(conn)
+		a.cl = cl
+	}
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(a.ctx, timeout)
+	defer cancel()
+	return cl.Call(ctx, method, params, out)
+}
+
+// State returns the full state (status, servers, subscriptions, settings).
+func (a *App) State() (json.RawMessage, error) {
+	var raw json.RawMessage
+	err := a.call(5*time.Second, "state", nil, &raw)
+	return raw, err
+}
+
+func (a *App) Connect(id string) error {
+	return a.call(60*time.Second, "connect", map[string]string{"id": id}, nil)
+}
+
+func (a *App) Disconnect() error { return a.call(20*time.Second, "disconnect", nil, nil) }
+
+func (a *App) Select(id string) error {
+	return a.call(5*time.Second, "select", map[string]string{"id": id}, nil)
+}
+
+// Add takes whatever was pasted: a subscription URL, or one or more share links.
+func (a *App) Add(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("paste a link or a subscription address first")
+	}
+	if isSubscriptionURL(text) {
+		if err := a.call(60*time.Second, "addSubscription", map[string]string{"url": text}, nil); err != nil {
+			return "", err
+		}
+		return "Subscription added", nil
+	}
+	var r struct {
+		Added   int      `json:"added"`
+		Skipped []string `json:"skipped"`
+	}
+	if err := a.call(10*time.Second, "addLinks", map[string]string{"text": text}, &r); err != nil {
+		return "", err
+	}
+	msg := "Added 1 server"
+	if r.Added != 1 {
+		msg = fmt.Sprintf("Added %d servers", r.Added)
+	}
+	if len(r.Skipped) > 0 {
+		msg += fmt.Sprintf(", skipped %d that could not be read", len(r.Skipped))
+	}
+	return msg, nil
+}
+
+func isSubscriptionURL(text string) bool {
+	if strings.ContainsAny(text, "\n ") {
+		return false
+	}
+	u, err := url.Parse(text)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+func (a *App) Refresh(id string) error {
+	return a.call(90*time.Second, "refreshSubscription", map[string]string{"id": id}, nil)
+}
+
+func (a *App) Delete(id string) error {
+	return a.call(10*time.Second, "delete", map[string]string{"id": id}, nil)
+}
+
+func (a *App) TestAll() error { return a.call(90*time.Second, "testLatency", nil, nil) }
+
+func (a *App) SetMux(on bool) error {
+	return a.call(5*time.Second, "updateSettings", map[string]any{"mux": on}, nil)
+}
+
+func (a *App) SetAutoConnect(on bool) error {
+	return a.call(5*time.Second, "updateSettings", map[string]any{"autoConnect": on}, nil)
+}
+
+func (a *App) SetDoH(u string) error {
+	return a.call(5*time.Second, "updateSettings", map[string]any{"doh": u}, nil)
+}

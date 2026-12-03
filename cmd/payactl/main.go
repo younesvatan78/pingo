@@ -1,0 +1,185 @@
+// payactl talks to the Paya service from the command line.
+//
+//	payactl status
+//	payactl add-sub <url>          payactl add <share link>
+//	payactl refresh [sub-id]       payactl test [server-id...]
+//	payactl connect [server-id]    payactl disconnect
+//	payactl select <server-id>     payactl delete <id>
+//	payactl set mux=on|off autoconnect=on|off doh=<url>
+//	payactl watch                  (stream live events)
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"paya/internal/api"
+	"paya/internal/store"
+)
+
+// state mirrors service.State without importing the service (and with it all of xray).
+type state struct {
+	Status struct {
+		State     string        `json:"state"`
+		Error     string        `json:"error"`
+		Profile   string        `json:"profile"`
+		ServerIP  string        `json:"serverIp"`
+		IPv6      bool          `json:"ipv6"`
+		Latency   time.Duration `json:"latency"`
+		Interface string        `json:"interface"`
+		Up        int64         `json:"up"`
+		Down      int64         `json:"down"`
+		TCP       int64         `json:"tcp"`
+		UDP       int64         `json:"udp"`
+	} `json:"status"`
+	Data store.Data `json:"data"`
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	conn, err := api.Dial(ctx)
+	if err != nil {
+		fail(fmt.Errorf("cannot reach the Paya service (is it installed and running?): %w", err))
+	}
+	cl := api.NewClient(conn)
+	defer cl.Close()
+	args := os.Args[2:]
+	arg := func(i int) string {
+		if i < len(args) {
+			return args[i]
+		}
+		return ""
+	}
+
+	switch os.Args[1] {
+	case "status":
+		var st state
+		check(cl.Call(ctx, "state", nil, &st))
+		printState(st)
+	case "add-sub":
+		check(cl.Call(ctx, "addSubscription", map[string]string{"url": arg(0)}, nil))
+		fmt.Println("subscription added")
+	case "add":
+		var r map[string]any
+		check(cl.Call(ctx, "addLinks", map[string]string{"text": strings.Join(args, "\n")}, &r))
+		fmt.Printf("added %v\n", r["added"])
+	case "refresh":
+		check(cl.Call(ctx, "refreshSubscription", map[string]string{"id": arg(0)}, nil))
+		fmt.Println("refreshed")
+	case "test":
+		check(cl.Call(ctx, "testLatency", map[string][]string{"ids": args}, nil))
+		var st state
+		check(cl.Call(ctx, "state", nil, &st))
+		printState(st)
+	case "connect":
+		var es json.RawMessage
+		check(cl.Call(ctx, "connect", map[string]string{"id": arg(0)}, &es))
+		fmt.Println(string(es))
+	case "disconnect":
+		check(cl.Call(ctx, "disconnect", nil, nil))
+		fmt.Println("disconnected")
+	case "select":
+		check(cl.Call(ctx, "select", map[string]string{"id": arg(0)}, nil))
+	case "delete":
+		check(cl.Call(ctx, "delete", map[string]string{"id": arg(0)}, nil))
+	case "set":
+		p := map[string]any{}
+		for _, kv := range args {
+			k, v, _ := strings.Cut(kv, "=")
+			switch k {
+			case "mux":
+				p["mux"] = v == "on"
+			case "autoconnect":
+				p["autoConnect"] = v == "on"
+			case "doh":
+				p["doh"] = v
+			default:
+				fail(fmt.Errorf("unknown setting %q", k))
+			}
+		}
+		check(cl.Call(ctx, "updateSettings", p, nil))
+	case "watch":
+		wc, err := api.Dial(context.Background())
+		check(err)
+		check(api.Watch(context.Background(), wc, func(ev string, data json.RawMessage) {
+			fmt.Printf("%s %s %s\n", time.Now().Format("15:04:05"), ev, data)
+		}))
+	default:
+		usage()
+	}
+}
+
+func printState(st state) {
+	s := st.Status
+	fmt.Printf("state: %s", s.State)
+	if s.State == "connected" {
+		fmt.Printf("  server=%q ip=%s ipv6=%v latency=%v via=%s up=%s down=%s tcp=%d udp=%d",
+			s.Profile, s.ServerIP, s.IPv6, s.Latency.Round(time.Millisecond), s.Interface, size(s.Up), size(s.Down), s.TCP, s.UDP)
+	}
+	if s.Error != "" {
+		fmt.Printf("  last error: %s", s.Error)
+	}
+	fmt.Printf("\nsettings: mux=%v autoconnect=%v\n", st.Data.Settings.Mux, st.Data.Settings.AutoConnect)
+	for _, sub := range st.Data.Subs {
+		fmt.Printf("sub %s %q updated=%s", sub.ID, sub.Name, sub.UpdatedAt.Local().Format("01-02 15:04"))
+		if i := sub.Info; i != nil {
+			fmt.Printf(" used=%s/%s", size(i.Used()), size(i.Total))
+			if !i.Expire.IsZero() {
+				fmt.Printf(" expires=%s", i.Expire.Local().Format("2006-01-02"))
+			}
+		}
+		if sub.LastError != "" {
+			fmt.Printf(" ERROR=%s", sub.LastError)
+		}
+		fmt.Println()
+	}
+	for _, sv := range st.Data.Servers {
+		mark := " "
+		if sv.ID == st.Data.Settings.SelectedID {
+			mark = "*"
+		}
+		lat := "-"
+		switch {
+		case sv.LatencyMs > 0:
+			lat = fmt.Sprintf("%dms", sv.LatencyMs)
+		case sv.LatencyMs < 0:
+			lat = "fail"
+		}
+		fmt.Printf("%s %s %-34q %-11s %6s\n", mark, sv.ID, sv.Profile.Name, sv.Profile.Protocol, lat)
+	}
+}
+
+func size(b int64) string {
+	switch {
+	case b >= 1<<30:
+		return fmt.Sprintf("%.1fGB", float64(b)/(1<<30))
+	case b >= 1<<20:
+		return fmt.Sprintf("%.1fMB", float64(b)/(1<<20))
+	default:
+		return fmt.Sprintf("%.0fKB", float64(b)/(1<<10))
+	}
+}
+
+func check(err error) {
+	if err != nil {
+		fail(err)
+	}
+}
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, "error:", err)
+	os.Exit(1)
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, "usage: payactl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch")
+	os.Exit(2)
+}
