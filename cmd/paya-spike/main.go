@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -34,10 +35,12 @@ import (
 	"github.com/sagernet/sing/common/control"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	"github.com/xtls/xray-core/core"
 	xnet "github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf/serial"
 	_ "github.com/xtls/xray-core/main/distro/all"
+
+	"paya/internal/profile"
 )
 
 var (
@@ -48,6 +51,8 @@ var (
 
 func main() {
 	cfgPath := flag.String("config", "proxy.json", "xray JSON config; first outbound = proxy")
+	linkFile := flag.String("linkfile", "", "file with one share link; overrides -config")
+	mux := flag.Bool("mux", false, "with -linkfile: enable mux/XUDP where the protocol allows")
 	duration := flag.Duration("duration", 5*time.Minute, "auto-stop after this long (safety)")
 	stackName := flag.String("stack", "system", "sing-tun stack: system | gvisor | mixed")
 	dnsUp := flag.String("dns", "1.1.1.1:53", "upstream DNS, reached through the proxy")
@@ -92,18 +97,48 @@ func main() {
 
 	// Load the xray config, pin the proxy server to IPs (resolved now, before the tunnel
 	// exists, so xray never has to resolve it through itself) and bind it to the NIC.
-	raw, err := os.ReadFile(*cfgPath)
-	must(err, "read config")
-	raw, serverIPs, err := prepareConfig(raw, def.Name, *ipv4Only)
-	must(err, "prepare config")
-	log.Printf("proxy server pinned to %v, excluded from the tunnel", serverIPs)
+	var raw []byte
+	if *linkFile != "" {
+		link, err := os.ReadFile(*linkFile)
+		must(err, "read link file")
+		p, err := profile.Parse(string(link))
+		must(err, "parse link")
+		ob, err := p.Outbound(profile.OutboundOptions{Mux: *mux})
+		must(err, "build outbound")
+		raw, err = json.Marshal(map[string]any{"log": map[string]any{"loglevel": "warning"}, "outbounds": []any{ob}})
+		must(err, "marshal config")
+		log.Printf("profile %q: %s %s:%d mux=%v warnings=%v", p.Name, p.Protocol, p.Address, p.Port, ob["mux"] != nil, p.Warnings)
+	} else {
+		var err error
+		raw, err = os.ReadFile(*cfgPath)
+		must(err, "read config")
+	}
+	start := func(v4only bool) (*core.Instance, []netip.Addr) {
+		cfg, ips, err := prepareConfig(raw, def.Name, v4only)
+		must(err, "prepare config")
+		xcfg, err := serial.LoadJSONConfig(bytes.NewReader(cfg))
+		must(err, "parse xray config")
+		x, err := core.New(xcfg)
+		must(err, "create xray")
+		must(x.Start(), "start xray")
+		return x, ips
+	}
+	x, serverIPs := start(*ipv4Only)
+	log.Printf("xray started; proxy server pinned to %v, excluded from the tunnel", serverIPs)
 
-	xcfg, err := serial.LoadJSONConfig(bytes.NewReader(raw))
-	must(err, "parse xray config")
-	x, err := core.New(xcfg)
-	must(err, "create xray")
-	must(x.Start(), "start xray")
-	log.Print("xray started")
+	// Many servers have no IPv6. The tunnel still captures IPv6 (so nothing leaks), and the
+	// system stack accepts every TCP connection locally, so apps that prefer IPv6 would hang
+	// instead of falling back. Test IPv6 through the proxy; without it, DNS answers IPv4 only
+	// and IPv6 flows are refused so apps fall back at once.
+	serverV6 := false
+	if !*ipv4Only {
+		serverV6 = probeIPv6(x)
+		log.Printf("server IPv6: %v", serverV6)
+		if !serverV6 {
+			x.Close()
+			x, _ = start(true)
+		}
+	}
 
 	var exclude4, exclude6 []netip.Prefix
 	for _, ip := range serverIPs {
@@ -141,7 +176,7 @@ func main() {
 	}
 	must(err, "create tun (are you elevated?)")
 
-	h := &handler{x: x, dnsUp: dnsUpstream, blockQUIC: *blockQUIC, udpPorts: map[uint16]int{}}
+	h := &handler{x: x, dnsUp: dnsUpstream, blockQUIC: *blockQUIC, noIPv6: !serverV6, udpPorts: map[uint16]int{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	stack, err := tun.NewStack(*stackName, tun.StackOptions{
 		Context:         ctx,
@@ -190,7 +225,13 @@ func prepareConfig(raw []byte, iface string, ipv4Only bool) ([]byte, []netip.Add
 	ob := outs[0].(map[string]any)
 	settings, _ := ob["settings"].(map[string]any)
 	var server map[string]any
+	if _, flat := settings["address"]; flat {
+		server = settings // flat form: address/port directly in settings
+	}
 	for _, key := range []string{"vnext", "servers", "peers"} {
+		if server != nil {
+			break
+		}
 		if list, ok := settings[key].([]any); ok && len(list) > 0 {
 			server, _ = list[0].(map[string]any)
 			break
@@ -260,6 +301,7 @@ type handler struct {
 	x         *core.Instance
 	dnsUp     M.Socksaddr
 	blockQUIC bool
+	noIPv6    bool // server cannot carry IPv6: refuse v6 flows so apps fall back to v4
 
 	portsMu  sync.Mutex
 	udpPorts map[uint16]int // non-DNS UDP flows by destination port, for diagnosis
@@ -273,6 +315,10 @@ var tunBroadcast4 = netip.MustParseAddr("172.18.0.3")
 // SSDP, LLMNR, mDNS and WS-Discovery to every adapter including ours; proxied, each packet
 // becomes a dead xray session (hundreds of them on an idle PC).
 func (h *handler) JudgeFlow(proto uint8, _ netip.AddrPort, dst netip.AddrPort, _ []byte) tun.FlowVerdict {
+	if h.noIPv6 && dst.Addr().Is6() && !dst.Addr().Is4In6() && !dst.Addr().IsMulticast() {
+		h.dropped.Add(1)
+		return tun.FlowVerdict{Action: tun.ActionReject}
+	}
 	if h.blockQUIC && proto == 17 && dst.Port() == 443 {
 		h.dropped.Add(1)
 		return tun.FlowVerdict{Action: tun.ActionReject}
@@ -421,6 +467,26 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 	onClose(nil)
 }
 
+// probeIPv6 makes a real HTTP request to Cloudflare's IPv6 resolver through the proxy. A
+// dial alone proves nothing: VLESS/SS "connect" lazily, so read an actual response.
+func probeIPv6(x *core.Instance) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	dst := xnet.TCPDestination(xnet.ParseAddress("2606:4700:4700::1111"), 80)
+	c, err := core.Dial(ctx, x, dst)
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	go func() { <-ctx.Done(); c.Close() }()
+	if _, err := c.Write([]byte("HEAD / HTTP/1.1\r\nHost: [2606:4700:4700::1111]\r\nConnection: close\r\n\r\n")); err != nil {
+		return false
+	}
+	b := make([]byte, 12)
+	n, _ := io.ReadFull(c, b)
+	return n >= 5 && string(b[:5]) == "HTTP/"
+}
+
 func safeClose(f N.CloseHandlerFunc) N.CloseHandlerFunc {
 	if f == nil {
 		return func(error) {}
@@ -468,10 +534,10 @@ func must(err error, what string) {
 
 type stdLogger struct{}
 
-func (stdLogger) Trace(...any)      {}
-func (stdLogger) Debug(...any)      {}
-func (stdLogger) Info(a ...any)     { log.Print(append([]any{"[tun] "}, a...)...) }
-func (stdLogger) Warn(a ...any)     { log.Print(append([]any{"[tun] WARN "}, a...)...) }
-func (stdLogger) Error(a ...any)    { log.Print(append([]any{"[tun] ERROR "}, a...)...) }
-func (stdLogger) Fatal(a ...any)    { log.Fatal(a...) }
-func (stdLogger) Panic(a ...any)    { log.Panic(a...) }
+func (stdLogger) Trace(...any)   {}
+func (stdLogger) Debug(...any)   {}
+func (stdLogger) Info(a ...any)  { log.Print(append([]any{"[tun] "}, a...)...) }
+func (stdLogger) Warn(a ...any)  { log.Print(append([]any{"[tun] WARN "}, a...)...) }
+func (stdLogger) Error(a ...any) { log.Print(append([]any{"[tun] ERROR "}, a...)...) }
+func (stdLogger) Fatal(a ...any) { log.Fatal(a...) }
+func (stdLogger) Panic(a ...any) { log.Panic(a...) }

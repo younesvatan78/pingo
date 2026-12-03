@@ -93,3 +93,28 @@ resolver for .ir (direct).
 
 Open for M1: SS-2022 runtime (need a link),
 UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connections.
+
+## M2 progress (2026-12-03)
+- `internal/profile`: share-link parsers (vless, vmess, trojan, ss incl. SIP002/legacy/2022,
+  hysteria2/hy2 incl. port ranges, wireguard, socks) plus the xray outbound builder (flat
+  address/port form). Every test compiles the outbound with **xray's own config builder**,
+  with and without mux, so a wrong field fails in `go test`, not on a user's PC.
+  Real-link test: `PAYA_TEST_LINKS=... go test ./internal/profile -run TestRealLinks -v`.
+- `internal/subscription`: fetch + decode (base64 std/url/wrapped, plain list, SIP008),
+  `subscription-userinfo` (quota/expiry), `profile-title` (incl. base64:), update interval,
+  4 MiB cap. Real test: `PAYA_TEST_SUB=<url> go test ./internal/subscription -run TestReal -v`.
+- Xray v26.3.27 breaking changes the builder handles:
+  - `allowInsecure` is removed (config refuses to start): links with it get a warning,
+    `pcs=` maps to `pinnedPeerCertSha256`.
+  - mKCP `header`/`seed` are removed: emitted as `finalmask.udp` = [header-<type>, mkcp-aes128gcm(seed) | mkcp-original].
+  - Hysteria2 `up`/`down`/`udphop` are ignored in hysteriaSettings: emitted as `finalmask.quicParams`
+    (brutal congestion, udpHop); salamander obfs goes in `finalmask.udp`.
+- **Mux** (concurrency 8, XUDP 16, QUIC rejected): 36 parallel page loads used 2 server
+  connections (was one REALITY connection per flow, 111 seen); Go heap ~5 MB, ~50 goroutines,
+  58 MB working set. Not applied to Vision flow, xhttp, ss, socks, hysteria2, wireguard.
+- **IPv6 capability probe** (real HTTP to [2606:4700:4700::1111] through the proxy at connect):
+  a Shadowsocks server without IPv6 made every IPv6-preferring site hang, because the tunnel
+  accepts TCP locally so apps never fall back. Without server IPv6: DNS UseIPv4 and IPv6 flows
+  rejected (fast fallback), while IPv6 stays captured (no leak). Verified: SS server -> v4-only,
+  sites OK; an IPv6-capable server -> IPv6 kept, google over v6 OK.
+- Test only on the Windows PC.
