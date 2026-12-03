@@ -43,6 +43,9 @@ type Options struct {
 	Mux     bool   // multiplex flows over few server connections (recommended)
 	DoH     string // DNS-over-HTTPS server reached through the proxy; default Google
 	Stack   string // sing-tun stack: "system" (default) | "gvisor" | "mixed"
+
+	Mode        string   // ModeGlobal (default) or ModeBypassIran
+	DomesticDNS []string // Bypass Iran: resolvers for Iranian names; default DefaultDomesticDNS
 }
 
 // Status is a snapshot for the UI.
@@ -59,6 +62,7 @@ type Status struct {
 	Down      int64         `json:"down"`
 	TCP       int64         `json:"tcp"`
 	UDP       int64         `json:"udp"`
+	Mode      string        `json:"mode,omitempty"`
 }
 
 // Engine owns at most one session at a time. All methods are safe for concurrent use.
@@ -134,7 +138,7 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 	e.mu.Unlock()
 	e.set(func(*Status) {})
 
-	s := &session{opts: o, h: &handler{broadcast: tunBcast4}}
+	s := &session{opts: o, h: &handler{broadcast: tunBcast4, sniff: o.Mode == ModeBypassIran}}
 	defer func() {
 		if err != nil {
 			s.close()
@@ -267,10 +271,10 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 	e.mu.Unlock()
 	e.set(func(st *Status) {
 		*st = Status{State: Connected, Profile: o.Profile.Name, ServerIP: serverIPs[0].String(),
-			IPv6: !s.ipv4Only, Latency: latency, Since: time.Now(), Interface: s.iface}
+			IPv6: !s.ipv4Only, Latency: latency, Since: time.Now(), Interface: s.iface, Mode: o.Mode}
 	})
 	e.log.Info("connected", "server", o.Profile.Name, "ip", serverIPs[0], "ipv6", !s.ipv4Only,
-		"latency", latency.Round(time.Millisecond), "interface", s.iface)
+		"latency", latency.Round(time.Millisecond), "interface", s.iface, "mode", o.Mode)
 	return nil
 }
 
@@ -382,4 +386,17 @@ func (e *Engine) TestLatency(ctx context.Context, p *profile.Profile) (time.Dura
 		d = d2
 	}
 	return d, nil
+}
+
+// Check makes one real request through the current server. It reports false when not
+// connected.
+func (e *Engine) Check(ctx context.Context) bool {
+	e.mu.Lock()
+	s := e.sess
+	e.mu.Unlock()
+	if s == nil {
+		return false
+	}
+	ok, _ := probe(ctx, s.h.x.Load(), "1.1.1.1")
+	return ok
 }

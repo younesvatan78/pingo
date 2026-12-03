@@ -57,14 +57,84 @@ func pinServer(ctx context.Context, p *profile.Profile) (*profile.Profile, []net
 	return &cp, ips, nil
 }
 
+// Routing modes.
+const (
+	ModeGlobal     = "global"      // everything through the proxy
+	ModeBypassIran = "bypass-iran" // Iranian sites and IPs go direct
+)
+
+// DefaultDomesticDNS answers names of Iranian sites in Bypass Iran mode. .ir nameservers
+// refuse many foreign resolvers, and a domestic answer points at the domestic CDN node.
+var DefaultDomesticDNS = []string{"217.218.155.155", "78.157.42.100"}
+
 // buildConfig is the full xray config for one session: the proxy outbound (bound to the
 // physical interface so its own traffic bypasses the tunnel) and the DNS module that answers
-// every port-53 query arriving through the tunnel.
+// every port-53 query arriving through the tunnel. In Bypass Iran mode a direct outbound
+// (also bound to the physical interface) takes Iranian domains and IPs, using the
+// geosite/geoip files from the asset directory.
 func buildConfig(p *profile.Profile, o Options, iface string, ipv4Only bool) ([]byte, error) {
 	ob, err := p.Outbound(profile.OutboundOptions{Tag: "proxy", Mux: o.Mux})
 	if err != nil {
 		return nil, err
 	}
+	bindInterface(ob, iface)
+
+	strategy := "UseIP"
+	if ipv4Only {
+		strategy = "UseIPv4"
+	}
+	doh := o.DoH
+	if doh == "" {
+		doh = defaultDoH
+	}
+	outbounds := []any{
+		ob, // first outbound: the default route
+		// A/AAAA come from xray's DNS module (cached; DoH over one long-lived proxied
+		// connection). Other query types are forwarded through the proxy, never rejected:
+		// a rejection makes Windows retry the query on another adapter, i.e. a leak.
+		map[string]any{"tag": "dns-out", "protocol": "dns",
+			"settings":      map[string]any{"nonIPQuery": "skip", "address": "8.8.8.8", "port": 53},
+			"proxySettings": map[string]any{"tag": "proxy"}},
+	}
+	servers := []any{doh}
+	rules := []any{}
+
+	if o.Mode == ModeBypassIran {
+		direct := map[string]any{"tag": "direct", "protocol": "freedom"}
+		bindInterface(direct, iface)
+		outbounds = append(outbounds, direct)
+		domestic := o.DomesticDNS
+		if len(domestic) == 0 {
+			domestic = DefaultDomesticDNS
+		}
+		for _, d := range domestic {
+			servers = append(servers, map[string]any{"address": d, "port": 53,
+				"domains": []string{"geosite:ir"}, "skipFallback": true})
+		}
+		// The DNS module's own queries: domestic servers direct, the rest proxied.
+		rules = append(rules,
+			map[string]any{"inboundTag": []string{"dns-module"}, "ip": domestic, "outboundTag": "direct"},
+			map[string]any{"inboundTag": []string{"dns-module"}, "outboundTag": "proxy"})
+	}
+	rules = append(rules, map[string]any{"port": "53", "outboundTag": "dns-out"})
+	if o.Mode == ModeBypassIran {
+		rules = append(rules,
+			map[string]any{"domain": []string{"geosite:ir"}, "outboundTag": "direct"},
+			map[string]any{"ip": []string{"geoip:ir", "geoip:private"}, "outboundTag": "direct"})
+	}
+
+	cfg := map[string]any{
+		"log":       map[string]any{"loglevel": "warning"},
+		"outbounds": outbounds,
+		"dns":       map[string]any{"servers": servers, "queryStrategy": strategy, "tag": "dns-module"},
+		"routing":   map[string]any{"domainStrategy": "AsIs", "rules": rules},
+	}
+	return json.Marshal(cfg)
+}
+
+// bindInterface makes an outbound's sockets leave through the physical interface
+// (IP_UNICAST_IF), so they never loop back into the tunnel.
+func bindInterface(ob map[string]any, iface string) {
 	ss, _ := ob["streamSettings"].(map[string]any)
 	if ss == nil {
 		ss = map[string]any{}
@@ -76,30 +146,6 @@ func buildConfig(p *profile.Profile, o Options, iface string, ipv4Only bool) ([]
 		ss["sockopt"] = so
 	}
 	so["interface"] = iface
-
-	strategy := "UseIP"
-	if ipv4Only {
-		strategy = "UseIPv4"
-	}
-	doh := o.DoH
-	if doh == "" {
-		doh = defaultDoH
-	}
-	cfg := map[string]any{
-		"log": map[string]any{"loglevel": "warning"},
-		"outbounds": []any{
-			ob,
-			// A/AAAA come from xray's DNS module (cached; DoH over one long-lived proxied
-			// connection). Other query types are forwarded through the proxy, never rejected:
-			// a rejection makes Windows retry the query on another adapter, i.e. a leak.
-			map[string]any{"tag": "dns-out", "protocol": "dns",
-				"settings":      map[string]any{"nonIPQuery": "skip", "address": "8.8.8.8", "port": 53},
-				"proxySettings": map[string]any{"tag": "proxy"}},
-		},
-		"dns":     map[string]any{"servers": []any{doh}, "queryStrategy": strategy},
-		"routing": map[string]any{"rules": []any{map[string]any{"port": "53", "outboundTag": "dns-out"}}},
-	}
-	return json.Marshal(cfg)
 }
 
 func startXray(cfg []byte) (*core.Instance, error) {
@@ -142,4 +188,13 @@ func probe(ctx context.Context, x *core.Instance, ip string) (bool, time.Duratio
 		return false, 0
 	}
 	return true, time.Since(start)
+}
+
+// startXrayNoStart builds an instance without starting it (tests: validates the config).
+func startXrayNoStart(cfg []byte) (*core.Instance, error) {
+	xcfg, err := serial.LoadJSONConfig(bytes.NewReader(cfg))
+	if err != nil {
+		return nil, fmt.Errorf("xray config: %w", err)
+	}
+	return core.New(xcfg)
 }

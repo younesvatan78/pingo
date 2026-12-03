@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import * as Paya from '../wailsjs/go/main/App.js'
-  import { EventsOn, ClipboardGetText } from '../wailsjs/runtime/runtime.js'
+  import { EventsOn, ClipboardGetText, ClipboardSetText } from '../wailsjs/runtime/runtime.js'
 
   // Every visible string lives here so a Persian (RTL) table can be added later.
   const t = {
@@ -44,6 +44,26 @@
     expired: 'Expired',
     updated: 'Updated',
     about: 'Paya 0.1 · free and open source (GPL-3.0)',
+    modeLabel: 'Route',
+    modeGlobal: 'All traffic',
+    modeBypass: 'Iran direct',
+    modeBypassHint: 'Iranian sites and apps skip the VPN.',
+    fastest: 'Fastest server',
+    fastestHint: 'Tests all servers when you connect',
+    autoSwitch: 'Switch when a server stops working',
+    autoSwitchHint: 'Moves to the fastest working server if this one fails for about 45 seconds.',
+    iranDns: 'DNS for Iranian sites',
+    iranDnsHint: 'Used in Iran direct mode. Leave empty for the defaults (217.218.155.155, 78.157.42.100).',
+    rules: 'Iran site list',
+    rulesNone: 'Not downloaded yet. It downloads the first time you use Iran direct.',
+    rulesAt: (d) => `Updated ${d}. It refreshes itself every few days.`,
+    rulesUpdate: 'Update now',
+    rulesUpdating: 'Updating…',
+    rulesDone: 'Iran site list updated',
+    logs: 'Logs',
+    logsEmpty: 'Nothing logged yet.',
+    copy: 'Copy',
+    copied: 'Copied',
   }
 
   let service = $state(true)
@@ -56,6 +76,9 @@
   let now = $state(Date.now())
   let addText = $state('')
   let dnsText = $state('')
+  let iranDnsText = $state('')
+  let rules = $state('')          // Iran rules download time (ISO), '' if none
+  let logLines = $state([])
 
   const st = $derived(status.state)
   const on = $derived(st === 'connected')
@@ -64,12 +87,15 @@
   const servers = $derived(data.servers || [])
   const subs = $derived(data.subscriptions || [])
   const manual = $derived(servers.filter((s) => !s.subId))
-  const activeName = $derived(status.profile || servers.find((s) => s.id === selected)?.profile.name || '')
+  const mode = $derived(data.settings?.mode === 'bypass-iran' ? 'bypass-iran' : 'global')
+  const activeName = $derived(status.profile || (selected === 'auto' ? t.fastest : servers.find((s) => s.id === selected)?.profile.name) || '')
+  const rulesDate = $derived(rules && new Date(rules).getUTCFullYear() > 2000 ? new Date(rules).toLocaleDateString() : '')
 
   function apply(s) {
     if (!s) return
     if (s.status) status = s.status
     if (s.data) data = s.data
+    if ('rulesUpdatedAt' in s) rules = s.rulesUpdatedAt
   }
 
   async function load() {
@@ -134,7 +160,21 @@
 
   function openSettings() {
     dnsText = data.settings?.doh || ''
+    iranDnsText = (data.settings?.iranDns || []).join(', ')
     view = 'settings'
+  }
+
+  function saveIranDNS() {
+    if (iranDnsText.trim() !== (data.settings?.iranDns || []).join(', ')) run(() => Paya.SetIranDNS(iranDnsText))
+  }
+
+  async function updateRules() {
+    if (await run(async () => { await Paya.UpdateRules(); return true }, 'rules')) say(t.rulesDone)
+  }
+
+  async function openLogs() {
+    view = 'logs'
+    logLines = (await run(() => Paya.Logs())) || []
   }
 
   function saveDNS() {
@@ -183,7 +223,7 @@
 
 {#snippet row(sv)}
   {@const lat = latency(sv)}
-  <li class="server" class:selected={sv.id === selected} class:live={on && sv.id === selected}>
+  <li class="server" class:selected={sv.id === selected} class:live={on && sv.profile.name === status.profile}>
     <button class="pick" onclick={() => choose(sv.id)} aria-pressed={sv.id === selected}>
       <span class="mark" aria-hidden="true"></span>
       <span class="name">{sv.profile.name}</span>
@@ -215,6 +255,14 @@
       <span class="knob" aria-hidden="true"></span>
       <span class="label">{t[st] ?? t.connect}</span>
     </button>
+
+    <div class="mode" role="radiogroup" aria-label={t.modeLabel}>
+      <button role="radio" aria-checked={mode === 'global'} class:active={mode === 'global'}
+        onclick={() => mode !== 'global' && run(() => Paya.SetMode('global'))}>{t.modeGlobal}</button>
+      <button role="radio" aria-checked={mode === 'bypass-iran'} class:active={mode === 'bypass-iran'}
+        onclick={() => mode !== 'bypass-iran' && run(() => Paya.SetMode('bypass-iran'))}
+        title={t.modeBypassHint}>{t.modeBypass}</button>
+    </div>
 
     <section class="status" aria-live="polite">
       {#if on}
@@ -251,6 +299,18 @@
       <div class="scroll">
         {#if !servers.length}
           <p class="empty">{t.empty}</p>
+        {/if}
+
+        {#if servers.length > 1}
+          <ul class="auto">
+            <li class="server" class:selected={selected === 'auto'}>
+              <button class="pick" onclick={() => choose('auto')} aria-pressed={selected === 'auto'}>
+                <span class="mark" aria-hidden="true"></span>
+                <span class="name">{t.fastest}</span>
+                <span class="proto">{t.fastestHint}</span>
+              </button>
+            </li>
+          </ul>
         {/if}
 
         {#each subs as sub (sub.id)}
@@ -323,7 +383,7 @@
       </div>
     </section>
 
-  {:else}
+  {:else if view === 'settings'}
     <header>
       <button class="link" onclick={() => (view = 'home')}>{t.back}</button>
       <h1 class="sub">{t.settings}</h1>
@@ -337,6 +397,23 @@
         <span><strong>{t.autoConnect}</strong><small>{t.autoConnectHint}</small></span>
         <input type="checkbox" checked={data.settings?.autoConnect} onchange={(e) => run(() => Paya.SetAutoConnect(e.currentTarget.checked))} />
       </label>
+      <label class="toggle">
+        <span><strong>{t.autoSwitch}</strong><small>{t.autoSwitchHint}</small></span>
+        <input type="checkbox" checked={data.settings?.autoSwitch} onchange={(e) => run(() => Paya.SetAutoSwitch(e.currentTarget.checked))} />
+      </label>
+      <label class="field">
+        <strong>{t.iranDns}</strong>
+        <small>{t.iranDnsHint}</small>
+        <input type="text" bind:value={iranDnsText} placeholder="217.218.155.155, 78.157.42.100" spellcheck="false"
+          onblur={saveIranDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      </label>
+      <div class="field">
+        <strong>{t.rules}</strong>
+        <small>{rulesDate ? t.rulesAt(rulesDate) : t.rulesNone}</small>
+        <button class="link small start" onclick={updateRules} disabled={busy === 'rules'}>
+          {busy === 'rules' ? t.rulesUpdating : t.rulesUpdate}
+        </button>
+      </div>
       <label class="field">
         <strong>{t.dns}</strong>
         <small>{t.dnsHint}</small>
@@ -346,8 +423,23 @@
       {#if notice?.kind === 'error'}
         <p class="banner error">{notice.text}</p>
       {/if}
-      <p class="fine about">{t.about}</p>
+      <div class="foot">
+        <button class="link small" onclick={openLogs}>{t.logs}</button>
+        <p class="fine">{t.about}</p>
+      </div>
     </section>
+
+  {:else}
+    <header>
+      <button class="link" onclick={() => (view = 'settings')}>{t.back}</button>
+      <h1 class="sub">{t.logs}</h1>
+      <button class="link small" onclick={openLogs}>{t.refresh}</button>
+      <button class="link small" onclick={() => { ClipboardSetText(logLines.join('\n')); say(t.copied) }}>{t.copy}</button>
+    </header>
+    <div class="logs">
+      {#if !logLines.length}<p class="fine">{t.logsEmpty}</p>{/if}
+      {#each logLines as line, i (i)}<p>{line}</p>{/each}
+    </div>
   {/if}
 </main>
 
@@ -529,7 +621,7 @@
   .server:hover .rm, .rm:focus-visible, .rm.armed { opacity: 1; width: auto; }
 
   /* Add & settings */
-  .form { display: flex; flex-direction: column; gap: 14px; }
+  .form { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 18px; margin: 0 -8px; padding-inline: 8px; }
   .hint { margin: 0; color: var(--ink-2); font-size: 13px; }
   textarea, .field input {
     width: 100%;
@@ -592,5 +684,39 @@
   }
   .toggle input:checked { background: var(--lapis); }
   .toggle input:checked::after { left: 19px; }
-  .about { margin-top: 10px; }
+  .foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 4px; }
+  .start { align-self: flex-start; margin-top: 6px; }
+
+  /* Route: a quiet two-way choice under the switch. */
+  .mode {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 10px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--track);
+  }
+  .mode button {
+    padding: 6px 0;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--ink-2);
+  }
+  .mode button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(20 40 40 / 0.12); }
+
+  ul.auto { margin-top: 14px; }
+
+  .logs {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 18px;
+    user-select: text;
+  }
+  .logs p { margin: 0 0 6px; font-size: 11.5px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
 </style>

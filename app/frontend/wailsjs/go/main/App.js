@@ -18,6 +18,10 @@ export function Disconnect() {
   return window['go']['main']['App']['Disconnect']();
 }
 
+export function Logs() {
+  return window['go']['main']['App']['Logs']();
+}
+
 export function Refresh(arg1) {
   return window['go']['main']['App']['Refresh'](arg1);
 }
@@ -30,8 +34,20 @@ export function SetAutoConnect(arg1) {
   return window['go']['main']['App']['SetAutoConnect'](arg1);
 }
 
+export function SetAutoSwitch(arg1) {
+  return window['go']['main']['App']['SetAutoSwitch'](arg1);
+}
+
 export function SetDoH(arg1) {
   return window['go']['main']['App']['SetDoH'](arg1);
+}
+
+export function SetIranDNS(arg1) {
+  return window['go']['main']['App']['SetIranDNS'](arg1);
+}
+
+export function SetMode(arg1) {
+  return window['go']['main']['App']['SetMode'](arg1);
 }
 
 export function SetMux(arg1) {
@@ -44,4 +60,8 @@ export function State() {
 
 export function TestAll() {
   return window['go']['main']['App']['TestAll']();
+}
+
+export function UpdateRules() {
+  return window['go']['main']['App']['UpdateRules']();
 }

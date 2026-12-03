@@ -8,13 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"paya/internal/api"
 	"paya/internal/engine"
+	"paya/internal/geo"
 	"paya/internal/store"
 	"paya/internal/subscription"
 )
@@ -22,6 +27,9 @@ import (
 const (
 	defaultSubInterval = 12 * time.Hour
 	subCheckEvery      = 15 * time.Minute
+
+	healthEvery = 15 * time.Second // while connected, check the server this often
+	healthFails = 3                // consecutive failures before switching servers
 )
 
 // Service wires the engine, the store and the API together.
@@ -31,15 +39,23 @@ type Service struct {
 	eng   *engine.Engine
 	api   *api.Server
 
+	geoDir  string // Iran rules for Bypass Iran mode
+	logPath string
+
 	connectMu sync.Mutex // one connect/disconnect at a time
 	subMu     sync.Mutex // one subscription refresh at a time
 	testMu    sync.Mutex // one latency sweep at a time
+	geoMu     sync.Mutex // one rules download at a time
+
+	currentMu sync.Mutex
+	current   string // server ID of the live connection
 }
 
 // State is what the window renders: the tunnel status plus servers, subscriptions, settings.
 type State struct {
 	Status engine.Status `json:"status"`
 	Data   store.Data    `json:"data"`
+	Rules  time.Time     `json:"rulesUpdatedAt"` // Iran rules download time; zero if none yet
 }
 
 func New(dataDir string, log *slog.Logger) (*Service, error) {
@@ -47,7 +63,10 @@ func New(dataDir string, log *slog.Logger) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open data: %w", err)
 	}
-	s := &Service{log: log, store: st, api: api.NewServer()}
+	s := &Service{log: log, store: st, api: api.NewServer(),
+		geoDir: filepath.Join(dataDir, "geo"), logPath: filepath.Join(dataDir, "logs", "service.log")}
+	// xray looks up geosite.dat / geoip.dat here.
+	os.Setenv("xray.location.asset", s.geoDir)
 	s.eng = engine.New(log, func(es engine.Status) { s.api.Publish("status", es) })
 	s.routes()
 	return s, nil
@@ -62,6 +81,7 @@ func (s *Service) Run(ctx context.Context) error {
 	go func() { <-ctx.Done(); ln.Close() }()
 	go s.statsLoop(ctx)
 	go s.subscriptionLoop(ctx)
+	go s.healthLoop(ctx)
 
 	if set := s.store.Snapshot().Settings; set.AutoConnect && set.WasOn {
 		go func() {
@@ -79,7 +99,7 @@ func (s *Service) Run(ctx context.Context) error {
 }
 
 func (s *Service) state() State {
-	return State{Status: s.eng.Status(), Data: s.store.Snapshot()}
+	return State{Status: s.eng.Status(), Data: s.store.Snapshot(), Rules: geo.UpdatedAt(s.geoDir)}
 }
 
 func (s *Service) publishData() { s.api.Publish("data", s.store.Snapshot()) }
@@ -106,6 +126,12 @@ func (s *Service) subscriptionLoop(ctx context.Context) {
 	t := time.NewTicker(subCheckEvery)
 	defer t.Stop()
 	for {
+		// Keep the Iran rules fresh once they are in use (they apply from the next connect).
+		if s.store.Snapshot().Settings.Mode == engine.ModeBypassIran || geo.Ready(s.geoDir) {
+			if err := s.updateRules(ctx, false); err != nil {
+				s.log.Warn("Iran rules update failed", "err", err)
+			}
+		}
 		for _, sub := range s.store.Snapshot().Subs {
 			every := sub.UpdateInterval
 			if every <= 0 {
@@ -153,30 +179,218 @@ func (s *Service) refresh(ctx context.Context, subID string) error {
 func (s *Service) connect(ctx context.Context, id string) error {
 	s.connectMu.Lock()
 	defer s.connectMu.Unlock()
+	return s.connectLocked(ctx, id, "")
+}
+
+// connectLocked connects to id ("" = the selection, store.AutoID = the fastest server,
+// not counting avoid). Switching servers while connected disconnects first.
+func (s *Service) connectLocked(ctx context.Context, id, avoid string) error {
 	d := s.store.Snapshot()
 	if id == "" {
 		id = d.Settings.SelectedID
 	}
 	if id == "" {
-		return errors.New("add a server or subscription first")
+		if len(d.Servers) == 0 {
+			return errors.New("add a server or subscription first")
+		}
+		id = store.AutoID
+	}
+	if id != d.Settings.SelectedID {
+		if err := s.store.Select(id); err != nil {
+			return errors.New("that server no longer exists")
+		}
+		s.publishData()
+	}
+	if id == store.AutoID {
+		best, err := s.fastest(ctx, avoid)
+		if err != nil {
+			return err
+		}
+		id = best
 	}
 	sv, err := s.store.Server(id)
 	if err != nil {
 		return errors.New("that server no longer exists")
 	}
-	if id != d.Settings.SelectedID {
-		s.store.Select(id)
-		s.publishData()
+	set := d.Settings
+	if set.Mode == engine.ModeBypassIran {
+		if err := s.updateRules(ctx, false); err != nil && !geo.Ready(s.geoDir) {
+			return fmt.Errorf("Bypass Iran needs the Iran rules, and they could not be downloaded: %w", err)
+		}
 	}
-	// Switching servers while connected: disconnect first.
 	if s.eng.Status().State != engine.Disconnected {
 		s.eng.Stop()
 	}
 	cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	err = s.eng.Start(cctx, engine.Options{Profile: sv.Profile, Mux: d.Settings.Mux, DoH: d.Settings.DoH})
+	err = s.eng.Start(cctx, engine.Options{Profile: sv.Profile, Mux: set.Mux, DoH: set.DoH,
+		Mode: set.Mode, DomesticDNS: set.IranDNS})
+	s.currentMu.Lock()
+	s.current = ""
+	if err == nil {
+		s.current = id
+	}
+	s.currentMu.Unlock()
 	s.store.UpdateSettings(func(set *store.Settings) { set.WasOn = err == nil })
 	return err
+}
+
+// fastest tests every server and returns the quickest one that works.
+func (s *Service) fastest(ctx context.Context, avoid string) (string, error) {
+	if err := s.testLatency(ctx, nil); err != nil {
+		return "", err
+	}
+	best, bestMs := "", 0
+	for _, sv := range s.store.Snapshot().Servers {
+		if sv.ID == avoid || sv.LatencyMs <= 0 {
+			continue
+		}
+		if best == "" || sv.LatencyMs < bestMs {
+			best, bestMs = sv.ID, sv.LatencyMs
+		}
+	}
+	if best == "" {
+		return "", errors.New("no server answered the speed test; check your internet connection")
+	}
+	return best, nil
+}
+
+// healthLoop watches the live connection. After healthFails failed checks in a row it moves
+// to the fastest working server, if the user chose Fastest or turned on automatic switching.
+// When no other server works either (the internet itself is down), it stays put.
+func (s *Service) healthLoop(ctx context.Context) {
+	t := time.NewTicker(healthEvery)
+	defer t.Stop()
+	fails := 0
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if s.eng.Status().State != engine.Connected {
+			fails = 0
+			continue
+		}
+		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		ok := s.eng.Check(cctx)
+		cancel()
+		if ok {
+			fails = 0
+			continue
+		}
+		fails++
+		s.log.Warn("server check failed", "count", fails)
+		set := s.store.Snapshot().Settings
+		if fails < healthFails || !(set.AutoSwitch || set.SelectedID == store.AutoID) {
+			continue
+		}
+		fails = 0
+		s.failover(ctx)
+	}
+}
+
+func (s *Service) failover(ctx context.Context) {
+	if !s.connectMu.TryLock() {
+		return // the user is connecting or disconnecting right now
+	}
+	defer s.connectMu.Unlock()
+	if s.eng.Status().State != engine.Connected {
+		return
+	}
+	s.currentMu.Lock()
+	cur := s.current
+	s.currentMu.Unlock()
+	best, err := s.fastest(ctx, cur)
+	if err != nil {
+		s.log.Warn("no other server works; staying", "err", err)
+		return
+	}
+	s.log.Info("server stopped working; switching", "from", cur, "to", best)
+	if s.store.Snapshot().Settings.SelectedID == store.AutoID {
+		err = s.connectAuto(ctx, best) // keep "Fastest" selected
+	} else {
+		err = s.connectLocked(ctx, best, "") // the new server becomes the selection
+	}
+	if err != nil {
+		s.log.Error("switch failed", "err", err)
+	}
+}
+
+// connectAuto connects to id while keeping the Fastest selection.
+func (s *Service) connectAuto(ctx context.Context, id string) error {
+	sv, err := s.store.Server(id)
+	if err != nil {
+		return err
+	}
+	set := s.store.Snapshot().Settings
+	s.eng.Stop()
+	cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	err = s.eng.Start(cctx, engine.Options{Profile: sv.Profile, Mux: set.Mux, DoH: set.DoH,
+		Mode: set.Mode, DomesticDNS: set.IranDNS})
+	s.currentMu.Lock()
+	s.current = ""
+	if err == nil {
+		s.current = id
+	}
+	s.currentMu.Unlock()
+	return err
+}
+
+// reconnect applies changed settings (mode, DNS) to a live connection.
+func (s *Service) reconnect(ctx context.Context) {
+	s.connectMu.Lock()
+	defer s.connectMu.Unlock()
+	if s.eng.Status().State != engine.Connected {
+		return
+	}
+	s.currentMu.Lock()
+	cur := s.current
+	s.currentMu.Unlock()
+	var err error
+	if s.store.Snapshot().Settings.SelectedID == store.AutoID {
+		err = s.connectAuto(ctx, cur)
+	} else {
+		err = s.connectLocked(ctx, cur, "")
+	}
+	if err != nil {
+		s.log.Error("reconnect after settings change failed", "err", err)
+	}
+}
+
+func (s *Service) updateRules(ctx context.Context, force bool) error {
+	s.geoMu.Lock()
+	defer s.geoMu.Unlock()
+	changed, err := geo.Update(ctx, http.DefaultClient, s.geoDir, force)
+	if changed {
+		s.log.Info("Iran rules updated")
+		s.api.Publish("state", s.state())
+	}
+	return err
+}
+
+// tailLog returns up to n lines from the end of the service log.
+func (s *Service) tailLog(n int) []string {
+	f, err := os.Open(s.logPath)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	const chunk = 96 << 10
+	if fi, err := f.Stat(); err == nil && fi.Size() > chunk {
+		f.Seek(fi.Size()-chunk, 0)
+	}
+	b := make([]byte, chunk)
+	m, _ := f.Read(b)
+	lines := strings.Split(strings.TrimRight(string(b[:m]), "\n"), "\n")
+	if m == chunk && len(lines) > 1 {
+		lines = lines[1:] // first line is probably cut
+	}
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return slices.Clip(lines)
 }
 
 func (s *Service) testLatency(ctx context.Context, ids []string) error {
@@ -295,6 +509,10 @@ func (s *Service) routes() {
 		s.publishData()
 		return nil, err
 	})
+	h("logs", func(context.Context, json.RawMessage) (any, error) { return s.tailLog(400), nil })
+	h("updateRules", func(ctx context.Context, _ json.RawMessage) (any, error) {
+		return nil, s.updateRules(ctx, true)
+	})
 	h("testLatency", func(ctx context.Context, p json.RawMessage) (any, error) {
 		var a struct{ IDs []string }
 		json.Unmarshal(p, &a)
@@ -305,6 +523,9 @@ func (s *Service) routes() {
 			Mux         *bool
 			AutoConnect *bool
 			DoH         *string
+			Mode        *string
+			IranDNS     *[]string
+			AutoSwitch  *bool
 		}
 		if err := json.Unmarshal(p, &a); err != nil {
 			return nil, err
@@ -319,8 +540,26 @@ func (s *Service) routes() {
 			if a.DoH != nil {
 				set.DoH = strings.TrimSpace(*a.DoH)
 			}
+			if a.Mode != nil {
+				set.Mode = *a.Mode
+			}
+			if a.IranDNS != nil {
+				set.IranDNS = nil
+				for _, d := range *a.IranDNS {
+					if d = strings.TrimSpace(d); d != "" {
+						set.IranDNS = append(set.IranDNS, d)
+					}
+				}
+			}
+			if a.AutoSwitch != nil {
+				set.AutoSwitch = *a.AutoSwitch
+			}
 		})
 		s.publishData()
+		// Routing, DNS and mux changes need a new session to take effect.
+		if err == nil && (a.Mode != nil || a.IranDNS != nil || a.DoH != nil || a.Mux != nil) {
+			go s.reconnect(context.Background())
+		}
 		return nil, err
 	})
 }

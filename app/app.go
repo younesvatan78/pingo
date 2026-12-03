@@ -158,3 +158,30 @@ func (a *App) SetAutoConnect(on bool) error {
 func (a *App) SetDoH(u string) error {
 	return a.call(5*time.Second, "updateSettings", map[string]any{"doh": u}, nil)
 }
+
+// SetMode switches routing: "global" or "bypass-iran". A live connection reconnects.
+func (a *App) SetMode(mode string) error {
+	return a.call(10*time.Second, "updateSettings", map[string]any{"mode": mode}, nil)
+}
+
+func (a *App) SetAutoSwitch(on bool) error {
+	return a.call(5*time.Second, "updateSettings", map[string]any{"autoSwitch": on}, nil)
+}
+
+// SetIranDNS takes resolvers separated by commas or spaces; empty restores the defaults.
+func (a *App) SetIranDNS(text string) error {
+	list := strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
+	if list == nil {
+		list = []string{}
+	}
+	return a.call(5*time.Second, "updateSettings", map[string]any{"iranDns": list}, nil)
+}
+
+func (a *App) UpdateRules() error { return a.call(3*time.Minute, "updateRules", nil, nil) }
+
+// Logs returns the end of the service log, oldest line first.
+func (a *App) Logs() ([]string, error) {
+	var lines []string
+	err := a.call(5*time.Second, "logs", nil, &lines)
+	return lines, err
+}

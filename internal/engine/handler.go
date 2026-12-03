@@ -14,6 +14,7 @@ import (
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	xnet "github.com/xtls/xray-core/common/net"
+	xsession "github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
 )
 
@@ -30,6 +31,22 @@ type handler struct {
 	tcpOpen, udpOpen     atomic.Int64
 	dialFail, dnsQueries atomic.Int64
 	broadcast            netip.Addr
+	sniff                bool // read TLS/HTTP/QUIC names so domain rules can route (Bypass Iran)
+}
+
+// sniffing lets xray read the site name from the first packet for routing only; the
+// connection still goes to the IP the app chose (it came from our own DNS answer).
+var sniffing = xsession.SniffingRequest{
+	Enabled:                        true,
+	RouteOnly:                      true,
+	OverrideDestinationForProtocol: []string{"http", "tls", "quic"},
+}
+
+func (h *handler) dialCtx(ctx context.Context, port uint16) context.Context {
+	if !h.sniff || port == 53 {
+		return ctx
+	}
+	return xsession.ContextWithContent(ctx, &xsession.Content{SniffingRequest: sniffing})
 }
 
 func (h *handler) JudgeFlow(_ uint8, _ netip.AddrPort, dst netip.AddrPort, _ []byte) tun.FlowVerdict {
@@ -61,7 +78,7 @@ func (h *handler) NewConnectionEx(ctx context.Context, conn net.Conn, _, destina
 	if destination.Port == 53 {
 		destination = dnsTarget
 	}
-	remote, err := core.Dial(ctx, h.x.Load(), xdest(xnet.Network_TCP, destination))
+	remote, err := core.Dial(h.dialCtx(ctx, destination.Port), h.x.Load(), xdest(xnet.Network_TCP, destination))
 	if err != nil {
 		h.dialFail.Add(1)
 		conn.Close()
@@ -117,7 +134,7 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 		if dst.Port == 53 {
 			target = dnsTarget
 		}
-		c, err := core.Dial(ctx, h.x.Load(), xdest(xnet.Network_UDP, target))
+		c, err := core.Dial(h.dialCtx(ctx, target.Port), h.x.Load(), xdest(xnet.Network_UDP, target))
 		if err != nil {
 			return nil, err
 		}

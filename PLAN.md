@@ -140,3 +140,30 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   WebView2 (6 processes, 177 MB private). WebView2 is gone when the window is closed;
   M4's tray makes that the normal state. The service frees OS memory after latency
   tests and disconnects.
+
+## M4 progress (2026-12-03)
+
+- **Route modes**: All traffic, or Iran direct (`bypass-iran`). Iran direct sends `geosite:ir` names and
+  `geoip:ir` / `geoip:private` addresses out of the physical interface (freedom outbound bound to
+  it). The site name comes from sniffing TLS/HTTP/QUIC on each flow (`session.Content` in the
+  `core.Dial` context, route-only). Iranian names are resolved by domestic DNS
+  (217.218.155.155, 78.157.42.100; configurable), which fixes `.ir` names that time out over
+  Google DoH. Verified on the test PC: digikala went straight from the NIC, google went through the
+  proxy, ifconfig.ir saw the ISP's IP, and ipify saw the VPN.
+- **Iran rules**: `internal/geo` downloads `geosite-lite.dat` + `geoip-lite.dat` from
+  Chocolate4U/Iran-v2ray-rules (raw GitHub, jsDelivr fallback), checks their SHA-256 and replaces
+  the files atomically into `%ProgramData%\Paya\geo`. They download on first use and are
+  refreshed after 3 days; "Update now" is in Settings. Loaded rules add about 11 MB of xray heap.
+- **Fastest** (selection `auto`): tests every server at connect time and uses the quickest.
+  **Switch when a server stops working**: the health check runs every 15 s; after 3 failures the
+  service tests the rest and moves to the fastest working server, or stays put if none works
+  (internet down). The failover path is untested in real conditions: Windows Firewall rules
+  do not override sing-tun's WFP filters, so a dead server could not be simulated on the PC.
+- **Tray**: `paya-tray.exe` (fyne.io/systray). A ring icon means off, turquoise means on,
+  saffron means connecting. The menu has connect/disconnect, the route mode and Open Paya;
+  left click opens the window. It runs alone, so the window and its WebView2 run only while open.
+- **Logs**: the service's `logs` API, shown in Settings → Logs with a copy button; `payactl logs`.
+- **Memory** (private working set, measured on the PC): service 7.6 MB, tray 4.4 MB,
+  window process 7.5 MB plus WebView2 while open (GPU process disabled). Go 1.26 adds a 32 MiB
+  `crypto/internal/fips140/drbg.memory` BSS buffer to every exe. It shows up in "private bytes"
+  but is never touched outside FIPS mode, so it costs no RAM.

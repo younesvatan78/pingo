@@ -37,7 +37,10 @@ func main() {
 			},
 		},
 		Windows: &windows.Options{
-			Theme:                windows.SystemDefault,
+			Theme: windows.SystemDefault,
+			// A small window gains nothing from GPU compositing; skipping it saves the
+			// WebView2 GPU process (memory and power).
+			WebviewGpuIsDisabled: true,
 			DisableWindowIcon:    false,
 			WebviewIsTransparent: false,
 		},

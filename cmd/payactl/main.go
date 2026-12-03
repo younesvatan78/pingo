@@ -5,7 +5,9 @@
 //	payactl refresh [sub-id]       payactl test [server-id...]
 //	payactl connect [server-id]    payactl disconnect
 //	payactl select <server-id>     payactl delete <id>
-//	payactl set mux=on|off autoconnect=on|off doh=<url>
+//	payactl set mux=on|off autoconnect=on|off doh=<url> mode=global|bypass-iran
+//	            autoswitch=on|off irandns=<ip,ip>
+//	payactl logs                   payactl update-rules
 //	payactl watch                  (stream live events)
 package main
 
@@ -35,6 +37,7 @@ type state struct {
 		Down      int64         `json:"down"`
 		TCP       int64         `json:"tcp"`
 		UDP       int64         `json:"udp"`
+		Mode      string        `json:"mode"`
 	} `json:"status"`
 	Data store.Data `json:"data"`
 }
@@ -101,11 +104,24 @@ func main() {
 				p["autoConnect"] = v == "on"
 			case "doh":
 				p["doh"] = v
+			case "mode":
+				p["mode"] = v
+			case "autoswitch":
+				p["autoSwitch"] = v == "on"
+			case "irandns":
+				p["iranDns"] = strings.FieldsFunc(v, func(r rune) bool { return r == ',' })
 			default:
 				fail(fmt.Errorf("unknown setting %q", k))
 			}
 		}
 		check(cl.Call(ctx, "updateSettings", p, nil))
+	case "logs":
+		var lines []string
+		check(cl.Call(ctx, "logs", nil, &lines))
+		fmt.Println(strings.Join(lines, "\n"))
+	case "update-rules":
+		check(cl.Call(ctx, "updateRules", nil, nil))
+		fmt.Println("Iran rules updated")
 	case "watch":
 		wc, err := api.Dial(context.Background())
 		check(err)
@@ -121,13 +137,14 @@ func printState(st state) {
 	s := st.Status
 	fmt.Printf("state: %s", s.State)
 	if s.State == "connected" {
-		fmt.Printf("  server=%q ip=%s ipv6=%v latency=%v via=%s up=%s down=%s tcp=%d udp=%d",
-			s.Profile, s.ServerIP, s.IPv6, s.Latency.Round(time.Millisecond), s.Interface, size(s.Up), size(s.Down), s.TCP, s.UDP)
+		fmt.Printf("  mode=%q server=%q ip=%s ipv6=%v latency=%v via=%s up=%s down=%s tcp=%d udp=%d",
+			s.Mode, s.Profile, s.ServerIP, s.IPv6, s.Latency.Round(time.Millisecond), s.Interface, size(s.Up), size(s.Down), s.TCP, s.UDP)
 	}
 	if s.Error != "" {
 		fmt.Printf("  last error: %s", s.Error)
 	}
-	fmt.Printf("\nsettings: mux=%v autoconnect=%v\n", st.Data.Settings.Mux, st.Data.Settings.AutoConnect)
+	set := st.Data.Settings
+	fmt.Printf("\nsettings: mux=%v autoconnect=%v mode=%q autoswitch=%v selected=%s\n", set.Mux, set.AutoConnect, set.Mode, set.AutoSwitch, set.SelectedID)
 	for _, sub := range st.Data.Subs {
 		fmt.Printf("sub %s %q updated=%s", sub.ID, sub.Name, sub.UpdatedAt.Local().Format("01-02 15:04"))
 		if i := sub.Info; i != nil {

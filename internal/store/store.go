@@ -48,6 +48,10 @@ type Settings struct {
 	DoH         string `json:"doh,omitempty"`
 	AutoConnect bool   `json:"autoConnect"` // reconnect at boot if it was connected
 	WasOn       bool   `json:"wasOn"`       // connected when the service last stopped
+
+	Mode       string   `json:"mode,omitempty"`    // "global" (default) or "bypass-iran"
+	IranDNS    []string `json:"iranDns,omitempty"` // Bypass Iran resolvers; empty = defaults
+	AutoSwitch bool     `json:"autoSwitch"`        // move to the fastest working server if this one dies
 }
 
 // Data is the whole file.
@@ -231,9 +235,16 @@ func (s *Store) Delete(id string) error {
 }
 
 // Select makes a server the one Connect uses.
+// AutoID is the selection meaning "the fastest server at connect time".
+const AutoID = "auto"
+
 func (s *Store) Select(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if id == AutoID {
+		s.d.Settings.SelectedID = id
+		return s.saveLocked()
+	}
 	for _, sv := range s.d.Servers {
 		if sv.ID == id {
 			s.d.Settings.SelectedID = id

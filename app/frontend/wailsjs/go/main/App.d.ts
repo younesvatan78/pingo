@@ -10,16 +10,26 @@ export function Delete(arg1:string):Promise<void>;
 
 export function Disconnect():Promise<void>;
 
+export function Logs():Promise<Array<string>>;
+
 export function Refresh(arg1:string):Promise<void>;
 
 export function Select(arg1:string):Promise<void>;
 
 export function SetAutoConnect(arg1:boolean):Promise<void>;
 
+export function SetAutoSwitch(arg1:boolean):Promise<void>;
+
 export function SetDoH(arg1:string):Promise<void>;
+
+export function SetIranDNS(arg1:string):Promise<void>;
+
+export function SetMode(arg1:string):Promise<void>;
 
 export function SetMux(arg1:boolean):Promise<void>;
 
 export function State():Promise<json.RawMessage>;
 
 export function TestAll():Promise<void>;
+
+export function UpdateRules():Promise<void>;
