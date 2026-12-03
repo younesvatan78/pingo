@@ -30,7 +30,7 @@ func pinServer(ctx context.Context, p *profile.Profile) (*profile.Profile, []net
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", cp.Address)
+	addrs, err := lookupServer(ctx, cp.Address)
 	if err != nil || len(addrs) == 0 {
 		return nil, nil, fmt.Errorf("cannot resolve server %s: %v", cp.Address, err)
 	}

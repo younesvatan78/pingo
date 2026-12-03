@@ -15,11 +15,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"paya/internal/api"
 	"paya/internal/engine"
 	"paya/internal/geo"
+	"paya/internal/killswitch"
 	"paya/internal/store"
 	"paya/internal/subscription"
 )
@@ -39,6 +41,7 @@ type Service struct {
 	eng   *engine.Engine
 	api   *api.Server
 
+	dataDir string
 	geoDir  string // Iran rules for Bypass Iran mode
 	logPath string
 
@@ -49,6 +52,13 @@ type Service struct {
 
 	currentMu sync.Mutex
 	current   string // server ID of the live connection
+
+	// wantOn is the user's intent: connected. It stays true through server switches,
+	// failovers and crashes, and only an explicit disconnect (or a failed connect the user
+	// started) clears it. The kill switch blocks while wantOn and the tunnel is down.
+	wantOn      atomic.Bool
+	blocking    atomic.Bool
+	lastAttempt atomic.Int64 // unix seconds of the last automatic reconnect attempt
 }
 
 // State is what the window renders: the tunnel status plus servers, subscriptions, settings.
@@ -56,6 +66,8 @@ type State struct {
 	Status engine.Status `json:"status"`
 	Data   store.Data    `json:"data"`
 	Rules  time.Time     `json:"rulesUpdatedAt"` // Iran rules download time; zero if none yet
+	// Blocking: the kill switch is holding internet access until Paya reconnects.
+	Blocking bool `json:"blocking"`
 }
 
 func New(dataDir string, log *slog.Logger) (*Service, error) {
@@ -63,7 +75,7 @@ func New(dataDir string, log *slog.Logger) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open data: %w", err)
 	}
-	s := &Service{log: log, store: st, api: api.NewServer(),
+	s := &Service{log: log, store: st, api: api.NewServer(), dataDir: dataDir,
 		geoDir: filepath.Join(dataDir, "geo"), logPath: filepath.Join(dataDir, "logs", "service.log")}
 	// xray looks up geosite.dat / geoip.dat here.
 	os.Setenv("xray.location.asset", s.geoDir)
@@ -83,12 +95,33 @@ func (s *Service) Run(ctx context.Context) error {
 	go s.subscriptionLoop(ctx)
 	go s.healthLoop(ctx)
 
-	if set := s.store.Snapshot().Settings; set.AutoConnect && set.WasOn {
+	// A marker that exists only while the service runs: finding it at start means the last
+	// run crashed. Then reconnect if it was connected, whatever the start-up setting says:
+	// the user never asked to disconnect.
+	marker := filepath.Join(s.dataDir, "running")
+	_, statErr := os.Stat(marker)
+	crashed := statErr == nil
+	os.WriteFile(marker, nil, 0o600)
+	defer os.Remove(marker)
+
+	// With the kill switch on, being connected at shutdown means "stay connected": the
+	// filters are still in place, so reconnect rather than leave the computer offline.
+	set := s.store.Snapshot().Settings
+	if set.WasOn && (set.AutoConnect || crashed || set.KillSwitch) {
+		if crashed {
+			s.log.Warn("previous run ended unexpectedly; reconnecting")
+		}
+		s.wantOn.Store(true)
+		s.guard()
 		go func() {
-			if err := s.connect(ctx, ""); err != nil {
-				s.log.Warn("auto-connect failed", "err", err)
+			s.connectMu.Lock()
+			defer s.connectMu.Unlock()
+			if err := s.connectLocked(ctx, "", ""); err != nil {
+				s.log.Warn("reconnect at start failed; will retry", "err", err)
 			}
 		}()
+	} else {
+		s.guard() // removes filters left from an earlier run, if any
 	}
 	err = s.api.Serve(ctx, ln)
 	// Shutdown: remember whether we were connected (for auto-connect), then disconnect.
@@ -99,7 +132,8 @@ func (s *Service) Run(ctx context.Context) error {
 }
 
 func (s *Service) state() State {
-	return State{Status: s.eng.Status(), Data: s.store.Snapshot(), Rules: geo.UpdatedAt(s.geoDir)}
+	return State{Status: s.eng.Status(), Data: s.store.Snapshot(), Rules: geo.UpdatedAt(s.geoDir),
+		Blocking: s.blocking.Load() && s.eng.Status().State != engine.Connected}
 }
 
 func (s *Service) publishData() { s.api.Publish("data", s.store.Snapshot()) }
@@ -168,6 +202,15 @@ func (s *Service) refresh(ctx context.Context, subID string) error {
 	fctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	r, ferr := subscription.Fetch(fctx, nil, url)
+	if ferr != nil && s.eng.Status().State != engine.Connected {
+		// Not connected, and the direct fetch failed: the subscription host may be
+		// filtered here. Try again through one of the servers we already have.
+		if r2, err2 := s.fetchViaServer(ctx, url); err2 == nil {
+			r, ferr = r2, nil
+		} else {
+			s.log.Warn("subscription fetch through a server failed too", "err", err2)
+		}
+	}
 	err := s.store.ApplySubscription(subID, r, ferr)
 	s.publishData()
 	if ferr != nil {
@@ -176,10 +219,52 @@ func (s *Service) refresh(ctx context.Context, subID string) error {
 	return err
 }
 
+// connect is a connect the user asked for. If it fails, the user is told and nothing
+// stays blocked: Paya is simply not connected.
 func (s *Service) connect(ctx context.Context, id string) error {
 	s.connectMu.Lock()
 	defer s.connectMu.Unlock()
-	return s.connectLocked(ctx, id, "")
+	s.wantOn.Store(true)
+	s.guard()
+	err := s.connectLocked(ctx, id, "")
+	if err != nil {
+		s.wantOn.Store(false)
+		s.guard()
+	}
+	return err
+}
+
+// disconnect is the user turning Paya off: the only way the kill switch lets go.
+func (s *Service) disconnect() {
+	s.connectMu.Lock()
+	defer s.connectMu.Unlock()
+	s.wantOn.Store(false)
+	s.eng.Stop()
+	s.guard()
+	s.store.UpdateSettings(func(set *store.Settings) { set.WasOn = false })
+}
+
+// guard makes the kill switch filters match the situation: installed while the user wants
+// to be connected and the kill switch is on, removed otherwise.
+func (s *Service) guard() {
+	want := s.wantOn.Load() && s.store.Snapshot().Settings.KillSwitch
+	if want {
+		exe, _ := os.Executable()
+		v4, v6 := engine.TunnelPrefixes()
+		if err := killswitch.Enable(killswitch.Options{ServiceExe: exe, TunnelV4: v4, TunnelV6: v6, AllowLAN: true}); err != nil {
+			s.log.Error("kill switch: could not block", "err", err)
+			return
+		}
+	} else if killswitch.Enabled() {
+		if err := killswitch.Disable(); err != nil {
+			s.log.Error("kill switch: could not unblock", "err", err)
+			return
+		}
+	}
+	if s.blocking.Swap(want) != want {
+		s.log.Info("kill switch", "on", want)
+		s.api.Publish("state", s.state())
+	}
 }
 
 // connectLocked connects to id ("" = the selection, store.AutoID = the fastest server,
@@ -232,7 +317,73 @@ func (s *Service) connectLocked(ctx context.Context, id, avoid string) error {
 	}
 	s.currentMu.Unlock()
 	s.store.UpdateSettings(func(set *store.Settings) { set.WasOn = err == nil })
+	if err == nil {
+		go s.refreshFailed(context.Background())
+	}
 	return err
+}
+
+// refreshFailed retries, through the fresh tunnel, subscriptions whose last update failed.
+func (s *Service) refreshFailed(ctx context.Context) {
+	for _, sub := range s.store.Snapshot().Subs {
+		if sub.LastError != "" {
+			if err := s.refresh(ctx, sub.ID); err != nil {
+				s.log.Warn("subscription update failed", "sub", sub.Name, "err", err)
+			}
+		}
+	}
+}
+
+// fetchViaServer fetches a subscription through the selected server, or else the two
+// servers with the best latency on record.
+func (s *Service) fetchViaServer(ctx context.Context, url string) (*subscription.Result, error) {
+	d := s.store.Snapshot()
+	var order []*store.Server
+	for _, sv := range d.Servers {
+		if sv.ID == d.Settings.SelectedID {
+			order = append(order, sv)
+		}
+	}
+	rest := slices.Clone(d.Servers)
+	slices.SortStableFunc(rest, func(a, b *store.Server) int {
+		la, lb := a.LatencyMs, b.LatencyMs
+		if la <= 0 {
+			la = 1 << 30
+		}
+		if lb <= 0 {
+			lb = 1 << 30
+		}
+		return la - lb
+	})
+	for _, sv := range rest {
+		if len(order) >= 2 {
+			break
+		}
+		if sv.ID != d.Settings.SelectedID {
+			order = append(order, sv)
+		}
+	}
+	if len(order) == 0 {
+		return nil, errors.New("no server to fetch through")
+	}
+	var lastErr error
+	for _, sv := range order {
+		client, closeFn, err := s.eng.ProxiedClient(ctx, sv.Profile)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		fctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+		r, err := subscription.Fetch(fctx, client, url)
+		cancel()
+		closeFn()
+		if err == nil {
+			s.log.Info("subscription fetched through a server", "server", sv.Profile.Name)
+			return r, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
 }
 
 // fastest tests every server and returns the quickest one that works.
@@ -255,8 +406,28 @@ func (s *Service) fastest(ctx context.Context, avoid string) (string, error) {
 	return best, nil
 }
 
-// healthLoop watches the live connection. After healthFails failed checks in a row it moves
-// to the fastest working server, if the user chose Fastest or turned on automatic switching.
+// retryIfWanted reconnects, at most every 20 seconds, when the user wants to be connected
+// but the tunnel is down (a failed automatic switch or reconnect, or a crash).
+func (s *Service) retryIfWanted(ctx context.Context) {
+	if !s.wantOn.Load() || time.Now().Unix()-s.lastAttempt.Load() < 20 {
+		return
+	}
+	if !s.connectMu.TryLock() {
+		return
+	}
+	defer s.connectMu.Unlock()
+	if !s.wantOn.Load() || s.eng.Status().State != engine.Disconnected {
+		return
+	}
+	s.lastAttempt.Store(time.Now().Unix())
+	if err := s.connectLocked(ctx, "", ""); err != nil {
+		s.log.Warn("automatic reconnect failed; will retry", "err", err)
+	}
+}
+
+// healthLoop watches the live connection. On repeated failed checks it first rebuilds the
+// server connections; after healthFails in a row it moves to the fastest working server,
+// if the user chose Fastest or turned on automatic switching.
 // When no other server works either (the internet itself is down), it stays put.
 func (s *Service) healthLoop(ctx context.Context) {
 	t := time.NewTicker(healthEvery)
@@ -270,6 +441,7 @@ func (s *Service) healthLoop(ctx context.Context) {
 		}
 		if s.eng.Status().State != engine.Connected {
 			fails = 0
+			s.retryIfWanted(ctx)
 			continue
 		}
 		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
@@ -281,12 +453,21 @@ func (s *Service) healthLoop(ctx context.Context) {
 		}
 		fails++
 		s.log.Warn("server check failed", "count", fails)
-		set := s.store.Snapshot().Settings
-		if fails < healthFails || !(set.AutoSwitch || set.SelectedID == store.AutoID) {
+		if fails < healthFails {
+			// First try fresh connections to the same server: often enough after a network
+			// hiccup left the old ones stuck.
+			if fails == healthFails-1 {
+				s.eng.Refresh()
+			}
 			continue
 		}
 		fails = 0
-		s.failover(ctx)
+		set := s.store.Snapshot().Settings
+		if set.AutoSwitch || set.SelectedID == store.AutoID {
+			s.failover(ctx)
+		} else {
+			s.eng.Refresh()
+		}
 	}
 }
 
@@ -440,10 +621,7 @@ func (s *Service) routes() {
 		return s.eng.Status(), err
 	})
 	h("disconnect", func(context.Context, json.RawMessage) (any, error) {
-		s.connectMu.Lock()
-		defer s.connectMu.Unlock()
-		s.eng.Stop()
-		s.store.UpdateSettings(func(set *store.Settings) { set.WasOn = false })
+		s.disconnect()
 		go debug.FreeOSMemory()
 		return s.eng.Status(), nil
 	})
@@ -526,6 +704,7 @@ func (s *Service) routes() {
 			Mode        *string
 			IranDNS     *[]string
 			AutoSwitch  *bool
+			KillSwitch  *bool
 		}
 		if err := json.Unmarshal(p, &a); err != nil {
 			return nil, err
@@ -554,8 +733,14 @@ func (s *Service) routes() {
 			if a.AutoSwitch != nil {
 				set.AutoSwitch = *a.AutoSwitch
 			}
+			if a.KillSwitch != nil {
+				set.KillSwitch = *a.KillSwitch
+			}
 		})
 		s.publishData()
+		if a.KillSwitch != nil {
+			s.guard()
+		}
 		// Routing, DNS and mux changes need a new session to take effect.
 		if err == nil && (a.Mode != nil || a.IranDNS != nil || a.DoH != nil || a.Mux != nil) {
 			go s.reconnect(context.Background())

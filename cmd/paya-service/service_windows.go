@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
+	"paya/internal/killswitch"
 	"paya/internal/service"
 )
 
@@ -97,12 +98,13 @@ func install() error {
 		return fmt.Errorf("create service: %w", err)
 	}
 	defer s.Close()
-	// Restart after a crash: 2s, 5s, then 30s; the failure count resets after a day.
+	// Restart after a crash: 1s, 2s, then 5s; the failure count resets after an hour.
+	// The window is useless while the service is down, so waiting long helps nobody.
 	s.SetRecoveryActions([]mgr.RecoveryAction{
+		{Type: mgr.ServiceRestart, Delay: 1 * time.Second},
 		{Type: mgr.ServiceRestart, Delay: 2 * time.Second},
 		{Type: mgr.ServiceRestart, Delay: 5 * time.Second},
-		{Type: mgr.ServiceRestart, Delay: 30 * time.Second},
-	}, 86400)
+	}, 3600)
 	s.SetRecoveryActionsOnNonCrashFailures(true)
 	if err := s.Start(); err != nil {
 		return fmt.Errorf("start service: %w", err)
@@ -134,6 +136,10 @@ func uninstall() error {
 	}
 	if err := s.Delete(); err != nil {
 		return fmt.Errorf("delete service: %w", err)
+	}
+	// Never leave the computer offline behind an uninstalled Paya.
+	if err := killswitch.Disable(); err != nil {
+		fmt.Println("warning: could not remove the kill switch filters:", err)
 	}
 	fmt.Println("Paya service removed.")
 	return nil

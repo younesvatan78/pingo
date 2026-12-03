@@ -8,12 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
 	"net/netip"
 	"sync"
 	"time"
 
 	tun "github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common/control"
+	xnet "github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/core"
 	_ "github.com/xtls/xray-core/main/distro/all" // register every xray protocol and transport
 
 	"paya/internal/profile"
@@ -280,10 +284,17 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 
 // rebind moves xray's server connections to a new physical interface (Wi-Fi <-> Ethernet).
 // Flows on the old xray instance die; the network changed under them anyway.
-func (e *Engine) rebind(s *session, iface string) {
+func (e *Engine) rebind(s *session, iface string) { e.rebuild(s, iface, false) }
+
+// rebuild starts a fresh xray instance for the session (same server, given interface) and
+// swaps it in. Unless forced, it does nothing when the interface has not changed.
+func (e *Engine) rebuild(s *session, iface string, force bool) {
 	s.rebindMu.Lock()
 	defer s.rebindMu.Unlock()
-	if iface == s.iface || iface == AdapterName {
+	if iface == "" { // the current interface
+		iface = s.iface
+	}
+	if iface == AdapterName || (iface == s.iface && !force) {
 		return
 	}
 	cfg, err := buildConfig(s.pinned, s.opts, iface, s.ipv4Only)
@@ -298,6 +309,10 @@ func (e *Engine) rebind(s *session, iface string) {
 	}
 	old := s.h.x.Swap(nx)
 	old.Close()
+	if iface == s.iface {
+		e.log.Info("server connection rebuilt", "interface", iface)
+		return
+	}
 	e.log.Info("network changed: rebound to new interface", "from", s.iface, "to", iface)
 	s.iface = iface
 }
@@ -399,4 +414,62 @@ func (e *Engine) Check(ctx context.Context) bool {
 	}
 	ok, _ := probe(ctx, s.h.x.Load(), "1.1.1.1")
 	return ok
+}
+
+// Refresh replaces the live session's server connections with new ones (same server).
+// Stuck connections, such as a multiplexed one that outlived a network hiccup, recover
+// without tearing down the tunnel.
+func (e *Engine) Refresh() {
+	e.mu.Lock()
+	s := e.sess
+	e.mu.Unlock()
+	if s != nil {
+		e.rebuild(s, "", true)
+	}
+}
+
+// ProxiedClient returns an HTTP client whose requests go through server p, for fetching
+// a subscription whose host is filtered on the local network. Host names are resolved by
+// the server, so local DNS tampering does not matter either. Call close when done.
+func (e *Engine) ProxiedClient(ctx context.Context, p *profile.Profile) (client *http.Client, close func(), err error) {
+	iface := ""
+	e.mu.Lock()
+	if s := e.sess; s != nil {
+		s.rebindMu.Lock()
+		iface = s.iface
+		s.rebindMu.Unlock()
+	}
+	e.mu.Unlock()
+	pinned, _, err := pinServer(ctx, p)
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg, err := buildConfig(pinned, Options{}, iface, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	x, err := startXray(cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			dest, err := xnet.ParseDestination("tcp:" + net.JoinHostPort(host, port))
+			if err != nil {
+				return nil, err
+			}
+			return core.Dial(ctx, x, dest)
+		},
+		ForceAttemptHTTP2:   true,
+		TLSHandshakeTimeout: 15 * time.Second,
+		MaxIdleConns:        2,
+	}
+	return &http.Client{Transport: tr, Timeout: 40 * time.Second}, func() {
+		tr.CloseIdleConnections()
+		x.Close()
+	}, nil
 }

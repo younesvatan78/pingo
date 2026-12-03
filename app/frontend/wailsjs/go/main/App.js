@@ -46,6 +46,10 @@ export function SetIranDNS(arg1) {
   return window['go']['main']['App']['SetIranDNS'](arg1);
 }
 
+export function SetKillSwitch(arg1) {
+  return window['go']['main']['App']['SetKillSwitch'](arg1);
+}
+
 export function SetMode(arg1) {
   return window['go']['main']['App']['SetMode'](arg1);
 }

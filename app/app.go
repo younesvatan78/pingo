@@ -29,6 +29,7 @@ func NewApp() *App { return &App{} }
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.watchLoop()
+	go ensureTray()
 }
 
 // watchLoop keeps a live event stream from the service and forwards it to the page as
@@ -184,4 +185,8 @@ func (a *App) Logs() ([]string, error) {
 	var lines []string
 	err := a.call(5*time.Second, "logs", nil, &lines)
 	return lines, err
+}
+
+func (a *App) SetKillSwitch(on bool) error {
+	return a.call(10*time.Second, "updateSettings", map[string]any{"killSwitch": on}, nil)
 }

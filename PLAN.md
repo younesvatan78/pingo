@@ -167,3 +167,38 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   window process 7.5 MB plus WebView2 while open (GPU process disabled). Go 1.26 adds a 32 MiB
   `crypto/internal/fips140/drbg.memory` BSS buffer to every exe. It shows up in "private bytes"
   but is never touched outside FIPS mode, so it costs no RAM.
+
+## M5 progress (2026-12-03)
+
+- **Service crash (fixed)**: the service crashed 4 times with a segfault in Go 1.26.0's new
+  "Green Tea" garbage collector (`mgcmark_greenteagc.go` scanObject, corrupted heap pointer),
+  each time after a few switches. All binaries are now built by `scripts/build-windows.sh` with
+  Go 1.26.11 (`toolchain` in go.mod) and `GOEXPERIMENT=nogreenteagc`. No crash since then.
+  Crash reports now go to `%ProgramData%\Paya\logs\crash.log` (`debug.SetCrashOutput`), and
+  the tray's to `%LOCALAPPDATA%\Paya\tray.log`.
+- **Recovery**: SCM restarts the service after 1 s / 2 s / 5 s. A `running` marker file detects a
+  crashed previous run, and the service then reconnects if it was connected, whatever the
+  start-up setting says. The window shows "waiting for the service" instead of an empty list.
+- **Kill switch** (`internal/killswitch`, setting "Block the internet if Paya drops", off by
+  default): persistent WFP filters in Paya's own sublayer (weight 0xFFFF) on ALE_AUTH_CONNECT
+  v4/v6. They permit the service exe (app ID), loopback, sources in the tunnel's prefixes,
+  LAN/link-local/multicast and DHCP, and hard-block everything else. Inbound connections
+  are untouched. The filters stay through a crash and a reboot. They are added when the user
+  connects and removed on an explicit disconnect, on a failed user-started connect, on
+  uninstall, or with `paya-service killswitch-off`. Verified: with the service killed,
+  nothing leaked for the whole 8.5 s gap, then it reconnected by itself.
+- **Intent vs state**: `wantOn` (user intent) survives switches, failovers and crashes. While
+  wanted and down, the service retries every 20 s, and the window and tray show "blocked until
+  Paya reconnects" with a button to turn off and unblock.
+- **Self-healing**: on the 2nd failed health check the engine rebuilds its server connections
+  in place (`Engine.Refresh`, no tunnel teardown). On the 3rd it either fails over (Fastest
+  or auto-switch) or rebuilds again.
+- **Server lookup** without Windows DNS (`lookupServer`): system resolver, then the adapters'
+  DNS servers and 1.1.1.1/8.8.8.8 queried from the service itself, then the last good answer.
+  Needed because the kill switch blocks Windows' DNS client.
+- **Subscriptions**: when a direct fetch fails while disconnected, the fetch goes through the
+  selected server or the 2 fastest (`Engine.ProxiedClient`; the server resolves the host).
+  Verified with the host blocked locally. Failed subscriptions are retried right after
+  connecting. An empty or broken reply never wipes the server list (it was already an error).
+- **Tray**: warns when a subscription expires within 3 days or has 90% of its data used. The
+  window starts the tray if it is not running.

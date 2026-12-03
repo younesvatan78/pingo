@@ -4,6 +4,7 @@
 //	paya-service install     register and start the Windows service (admin)
 //	paya-service uninstall   stop and remove it (admin)
 //	paya-service run         run in this console (debugging; Ctrl+C to stop)
+//	paya-service killswitch-off   remove the kill switch filters (admin; emergency)
 package main
 
 import (
@@ -16,6 +17,8 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"sync"
+
+	"paya/internal/killswitch"
 )
 
 const (
@@ -34,6 +37,7 @@ func dataDir() string {
 func main() {
 	// Soft heap cap: the GC works harder near it instead of letting the heap balloon.
 	debug.SetMemoryLimit(64 << 20)
+	captureCrashes()
 
 	cmd := ""
 	if len(os.Args) > 1 {
@@ -45,6 +49,11 @@ func main() {
 		err = install()
 	case "uninstall":
 		err = uninstall()
+	case "killswitch-off":
+		err = killswitch.Disable()
+		if err == nil {
+			fmt.Println("Kill switch filters removed.")
+		}
 	case "run":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
@@ -53,7 +62,7 @@ func main() {
 		if isService() {
 			err = runAsService()
 		} else {
-			fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | run")
+			fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | run | killswitch-off")
 			os.Exit(2)
 		}
 	default:
@@ -119,4 +128,23 @@ func logger(extra io.Writer) (*slog.Logger, error) {
 		w = io.MultiWriter(f, extra)
 	}
 	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo})), nil
+}
+
+// captureCrashes sends Go's own crash report (panics, fatal errors, with every goroutine's
+// stack) to logs\crash.log. A service has no console, so without this a crash leaves only
+// "terminated unexpectedly" in the event log.
+func captureCrashes() {
+	dir := filepath.Join(dataDir(), "logs")
+	if os.MkdirAll(dir, 0o700) != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "crash.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+	if st, _ := f.Stat(); st != nil && st.Size() > 8<<20 { // keep it bounded
+		f.Truncate(0)
+	}
+	debug.SetTraceback("all")
+	debug.SetCrashOutput(f, debug.CrashOptions{})
 }

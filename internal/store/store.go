@@ -52,6 +52,7 @@ type Settings struct {
 	Mode       string   `json:"mode,omitempty"`    // "global" (default) or "bypass-iran"
 	IranDNS    []string `json:"iranDns,omitempty"` // Bypass Iran resolvers; empty = defaults
 	AutoSwitch bool     `json:"autoSwitch"`        // move to the fastest working server if this one dies
+	KillSwitch bool     `json:"killSwitch"`        // block internet while Paya should be on but is not
 }
 
 // Data is the whole file.

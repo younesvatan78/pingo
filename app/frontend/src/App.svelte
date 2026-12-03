@@ -25,7 +25,7 @@
     byHand: 'Added by hand',
     failed: 'failed',
     empty: 'No servers yet. Add a subscription address or a share link to start.',
-    noService: 'The Paya service is not running. Connecting needs it; reinstalling Paya starts it again.',
+    noService: 'Waiting for the Paya service to start… If this lasts more than a minute, restart the computer or reinstall Paya.',
     addTitle: 'Add servers',
     addHint: 'Paste a subscription address, or one or more links: vless, vmess, trojan, ss, hy2, wireguard or socks.',
     paste: 'Paste from clipboard',
@@ -60,6 +60,10 @@
     rulesUpdate: 'Update now',
     rulesUpdating: 'Updating…',
     rulesDone: 'Iran site list updated',
+    killSwitch: 'Block the internet if Paya drops',
+    killSwitchHint: 'If the connection to the server is lost, nothing gets out until Paya reconnects. Turning Paya off lifts the block.',
+    blocking: 'Internet is blocked until Paya reconnects. It keeps trying.',
+    stopBlocking: 'Turn off and unblock',
     logs: 'Logs',
     logsEmpty: 'Nothing logged yet.',
     copy: 'Copy',
@@ -78,6 +82,7 @@
   let dnsText = $state('')
   let iranDnsText = $state('')
   let rules = $state('')          // Iran rules download time (ISO), '' if none
+  let blocking = $state(false)    // the kill switch is holding traffic
   let logLines = $state([])
 
   const st = $derived(status.state)
@@ -96,6 +101,7 @@
     if (s.status) status = s.status
     if (s.data) data = s.data
     if ('rulesUpdatedAt' in s) rules = s.rulesUpdatedAt
+    if ('blocking' in s) blocking = s.blocking
   }
 
   async function load() {
@@ -127,7 +133,7 @@
   }
 
   function toggle() {
-    if (on || st === 'connecting') run(() => Paya.Disconnect())
+    if (on || st === 'connecting' || blocking) run(() => Paya.Disconnect())
     else if (st === 'disconnected') run(() => Paya.Connect(selected))
   }
 
@@ -283,6 +289,13 @@
       {/if}
     </section>
 
+    {#if blocking && !on}
+      <div class="banner warn" role="alert">
+        <p>{t.blocking}</p>
+        <button class="link small" onclick={() => run(() => Paya.Disconnect())}>{t.stopBlocking}</button>
+      </div>
+    {/if}
+
     {#if notice}
       <p class="banner {notice.kind}" role="status">{notice.text}</p>
     {/if}
@@ -297,7 +310,7 @@
       </div>
 
       <div class="scroll">
-        {#if !servers.length}
+        {#if !servers.length && service}
           <p class="empty">{t.empty}</p>
         {/if}
 
@@ -396,6 +409,10 @@
       <label class="toggle">
         <span><strong>{t.autoConnect}</strong><small>{t.autoConnectHint}</small></span>
         <input type="checkbox" checked={data.settings?.autoConnect} onchange={(e) => run(() => Paya.SetAutoConnect(e.currentTarget.checked))} />
+      </label>
+      <label class="toggle">
+        <span><strong>{t.killSwitch}</strong><small>{t.killSwitchHint}</small></span>
+        <input type="checkbox" checked={data.settings?.killSwitch} onchange={(e) => run(() => Paya.SetKillSwitch(e.currentTarget.checked))} />
       </label>
       <label class="toggle">
         <span><strong>{t.autoSwitch}</strong><small>{t.autoSwitchHint}</small></span>
@@ -545,6 +562,8 @@
     border-left: 3px solid var(--lapis);
   }
   .banner.error { border-left-color: var(--pomegranate); color: var(--ink); }
+  .banner.warn { border-left-color: var(--saffron); }
+  .banner.warn p { margin: 0 0 4px; }
 
   /* Servers */
   .list {

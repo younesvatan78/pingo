@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,13 +30,54 @@ type settings struct {
 	Mode string `json:"mode"`
 }
 
+type svcData struct {
+	Settings settings `json:"settings"`
+	Subs     []struct {
+		Name string `json:"name"`
+		Info *struct {
+			Upload   int64     `json:"upload"`
+			Download int64     `json:"download"`
+			Total    int64     `json:"total"`
+			Expire   time.Time `json:"expire"`
+		} `json:"info"`
+	} `json:"subscriptions"`
+}
+
+// subWarning describes the most urgent subscription problem (expiring within 3 days, or
+// 90% of the data used), or "" when there is none.
+func (d svcData) subWarning() string {
+	for _, sub := range d.Subs {
+		i := sub.Info
+		if i == nil {
+			continue
+		}
+		if i.Expire.Year() > 2000 {
+			days := int(time.Until(i.Expire).Hours()/24 + 0.999)
+			switch {
+			case days <= 0:
+				return sub.Name + ": expired"
+			case days == 1:
+				return sub.Name + ": 1 day left"
+			case days <= 3:
+				return fmt.Sprintf("%s: %d days left", sub.Name, days)
+			}
+		}
+		if i.Total > 0 && float64(i.Upload+i.Download) >= 0.9*float64(i.Total) {
+			return fmt.Sprintf("%s: %d%% of data used", sub.Name, (i.Upload+i.Download)*100/i.Total)
+		}
+	}
+	return ""
+}
+
 type tray struct {
 	mu       sync.Mutex
 	st       status
-	set      settings
+	data     svcData
+	blocking bool
 	service  bool
 	icon     string
 	head     *systray.MenuItem
+	subWarn  *systray.MenuItem
 	toggle   *systray.MenuItem
 	global   *systray.MenuItem
 	bypass   *systray.MenuItem
@@ -47,8 +90,10 @@ type tray struct {
 
 func main() {
 	if !singleInstance() {
+		log.Print("another tray is already running; exiting")
 		return
 	}
+	log.Print("tray starting")
 	t := &tray{iconOn: iconOn(), iconOff: iconOff(), iconWait: iconConnecting()}
 	systray.Run(t.ready, func() {})
 }
@@ -61,6 +106,9 @@ func (t *tray) ready() {
 
 	t.head = systray.AddMenuItem("Paya", "")
 	t.head.Disable()
+	t.subWarn = systray.AddMenuItem("", "Renew or top up the subscription with your provider")
+	t.subWarn.Disable()
+	t.subWarn.Hide()
 	t.toggle = systray.AddMenuItem("Connect", "")
 	systray.AddSeparator()
 	t.global = systray.AddMenuItemCheckbox("All traffic through Paya", "", true)
@@ -78,7 +126,7 @@ func (t *tray) clicks() {
 		select {
 		case <-t.toggle.ClickedCh:
 			t.mu.Lock()
-			on := t.st.State == "connected" || t.st.State == "connecting"
+			on := t.st.State == "connected" || t.st.State == "connecting" || t.blocking
 			t.mu.Unlock()
 			if on {
 				go call("disconnect", nil)
@@ -113,13 +161,12 @@ func (t *tray) watch() {
 			switch ev {
 			case "state":
 				var s struct {
-					Status status `json:"status"`
-					Data   struct {
-						Settings settings `json:"settings"`
-					} `json:"data"`
+					Status   status  `json:"status"`
+					Data     svcData `json:"data"`
+					Blocking bool    `json:"blocking"`
 				}
 				if json.Unmarshal(data, &s) == nil {
-					t.update(func() { t.st, t.set = s.Status, s.Data.Settings })
+					t.update(func() { t.st, t.data, t.blocking = s.Status, s.Data, s.Blocking })
 				}
 			case "status":
 				var s status
@@ -127,11 +174,9 @@ func (t *tray) watch() {
 					t.update(func() { t.st = s })
 				}
 			case "data":
-				var d struct {
-					Settings settings `json:"settings"`
-				}
+				var d svcData
 				if json.Unmarshal(data, &d) == nil {
-					t.update(func() { t.set = d.Settings })
+					t.update(func() { t.data = d })
 				}
 			}
 		})
@@ -157,6 +202,8 @@ func (t *tray) update(f func()) {
 		icon, head, tip, toggle = "wait", "Connecting…", "Paya: connecting", "Cancel"
 	case t.st.State == "disconnecting":
 		icon, head, tip = "wait", "Disconnecting…", "Paya: disconnecting"
+	case t.blocking:
+		icon, head, tip, toggle = "wait", "Internet blocked until Paya reconnects", "Paya: blocking until reconnected", "Turn off and unblock"
 	case t.st.Error != "":
 		head = "Not connected: " + shorten(t.st.Error, 60)
 	}
@@ -180,7 +227,13 @@ func (t *tray) update(f func()) {
 	systray.SetTooltip(tip)
 	t.head.SetTitle(head)
 	t.toggle.SetTitle(toggle)
-	if t.set.Mode == "bypass-iran" {
+	if w := t.data.subWarning(); w != "" {
+		t.subWarn.SetTitle(w)
+		t.subWarn.Show()
+	} else {
+		t.subWarn.Hide()
+	}
+	if t.data.Settings.Mode == "bypass-iran" {
 		t.global.Uncheck()
 		t.bypass.Check()
 	} else {

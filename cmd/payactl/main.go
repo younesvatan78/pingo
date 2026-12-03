@@ -39,7 +39,8 @@ type state struct {
 		UDP       int64         `json:"udp"`
 		Mode      string        `json:"mode"`
 	} `json:"status"`
-	Data store.Data `json:"data"`
+	Data     store.Data `json:"data"`
+	Blocking bool       `json:"blocking"`
 }
 
 func main() {
@@ -106,6 +107,8 @@ func main() {
 				p["doh"] = v
 			case "mode":
 				p["mode"] = v
+			case "killswitch":
+				p["killSwitch"] = v == "on"
 			case "autoswitch":
 				p["autoSwitch"] = v == "on"
 			case "irandns":
@@ -144,7 +147,10 @@ func printState(st state) {
 		fmt.Printf("  last error: %s", s.Error)
 	}
 	set := st.Data.Settings
-	fmt.Printf("\nsettings: mux=%v autoconnect=%v mode=%q autoswitch=%v selected=%s\n", set.Mux, set.AutoConnect, set.Mode, set.AutoSwitch, set.SelectedID)
+	if st.Blocking {
+		fmt.Print("  KILL SWITCH BLOCKING")
+	}
+	fmt.Printf("\nsettings: mux=%v autoconnect=%v mode=%q autoswitch=%v killswitch=%v selected=%s\n", set.Mux, set.AutoConnect, set.Mode, set.AutoSwitch, set.KillSwitch, set.SelectedID)
 	for _, sub := range st.Data.Subs {
 		fmt.Printf("sub %s %q updated=%s", sub.ID, sub.Name, sub.UpdatedAt.Local().Format("01-02 15:04"))
 		if i := sub.Info; i != nil {
