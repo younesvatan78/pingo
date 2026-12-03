@@ -52,9 +52,28 @@ Later: Clash YAML subs, per-app routing, server chaining, app auto-update.
 3. Service + named-pipe IPC + minimal UI (connect, list, subscription import).
 4. Routing modes, latency test, auto-select, tray, logs.
 5. Kill switch, network-change handling, subscription auto-update.
-6. Installer (WiX MSI or NSIS), code signing, release CI (GitHub Actions on windows-latest).
+6. Installer (NSIS), code signing, release CI (GitHub Actions; cross-built on Linux).
 
 Builds are cross-compiled from Linux; tunnel behaviour must be tested on a real Windows box or VM.
+
+## Status and next steps (2026-12-04)
+
+All six milestones are done; v0.1.0 has not been tagged or released yet.
+
+Next, roughly in order:
+1. **Code signing**: make the repo public, apply to SignPath Foundation, then replace the PFX
+   signing step in `scripts/package-windows.sh` / `release.yml` with SignPath's GitHub Action.
+2. **First release**: `git tag v0.1.0 && git push origin v0.1.0` (release.yml builds and publishes
+   `PayaSetup-<version>.exe` and `SHA256SUMS.txt`). The release workflow has not run yet.
+3. **Open checks**: SS-2022 at runtime (no link tested yet); failover against a server that really
+   dies (Windows Firewall cannot simulate it under sing-tun's WFP filters); a few days of use with
+   the old garbage collector to confirm the crash is gone (`%ProgramData%\Paya\logs\crash.log`).
+4. **Ideas not started**: Persian (RTL) UI (all strings are in one table in `App.svelte`), `paya://`
+   links to add a subscription in one click, auto-update of Paya itself, per-app split tunnelling.
+
+Testing: cross-compile here, run on a real Windows PC. `scripts/package-windows.sh`, then install
+`build/PayaSetup-<version>.exe` (silent: `/S`). The tray autostarts at sign-in; the window starts
+the tray if it is missing.
 
 ## M1 spike findings (2026-12-03, Win10 22H2, VLESS+REALITY server)
 Code: `cmd/paya-spike`. Verified working: full tunnel v4+v6, YouTube, Cloudflare challenge
