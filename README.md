@@ -28,6 +28,9 @@ Download `PingoSetup-<version>.exe` from the releases page and run it. It needs 
 starts with Windows. Uninstall it from Settings → Apps; you will be asked whether to keep your
 servers.
 
+Releases are not code-signed yet, so Windows may show "Windows protected your PC" when you run
+the installer: click **More info**, then **Run anyway**.
+
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`. Releases are built from tags by
 GitHub Actions, so anyone can check that a published file matches the source.
 
@@ -58,19 +61,6 @@ go test ./...                 # unit tests
 
 The version comes from `VERSION`. Builds use `GOEXPERIMENT=nogreenteagc`: Go 1.26's new garbage
 collector crashed the service (see PLAN.md).
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-Release files are built from this repository by GitHub Actions and signed only after a
-maintainer approves each release. The signed files are `Pingo.exe`, `pingo-service.exe`,
-`pingo-tray.exe`, `pingoctl.exe` and `PingoSetup-<version>.exe`. The installer also carries the
-Microsoft WebView2 bootstrapper, signed by Microsoft.
-
-- Committers and reviewers: [younesvatan78](https://github.com/younesvatan78)
-- Approvers: [younesvatan78](https://github.com/younesvatan78)
 
 ## Privacy policy
 
