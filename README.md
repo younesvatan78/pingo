@@ -1,9 +1,29 @@
+<div align="center">
+
+<img src="docs/logo.png" width="96" alt="Pingo logo">
+
 # Pingo
 
-Pingo (پینگو) is a free, open-source VPN client for Windows built on
-[Xray](https://github.com/XTLS/Xray-core). It routes the whole computer through the VPN, works
-with subscription links, and stays small: about 8 MB of RAM for the background service and 4 MB
-for the tray icon.
+**A free, open-source Xray / V2Ray VPN client for Windows.**
+VLESS REALITY, VMess, Trojan, Shadowsocks, Hysteria2 and WireGuard, with subscriptions,
+a full-system tunnel and a kill switch.
+
+[![Download](https://img.shields.io/github/v/release/younesvatan78/pingo?label=Download&color=159c94)](https://github.com/younesvatan78/pingo/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/younesvatan78/pingo/total?color=159c94)](https://github.com/younesvatan78/pingo/releases)
+[![License: GPL-3.0](https://img.shields.io/github/license/younesvatan78/pingo?color=159c94)](LICENSE)
+
+**English** · [فارسی](README.fa.md)
+
+<img src="docs/screenshots.png" alt="Pingo's window: connected, in light and dark, and in Persian" width="860">
+
+</div>
+
+Pingo (پینگو) is a VPN client for Windows built on
+[Xray-core](https://github.com/XTLS/Xray-core). Paste your server links or a subscription
+address, press one switch, and the whole computer goes through the VPN: browsers, games,
+Telegram and every other app, with no proxy settings to change. It is a simple alternative to
+v2rayN and similar V2Ray clients, and it stays small: about 8 MB of RAM for the background
+service and 4 MB for the tray icon.
 
 ## Features
 
@@ -20,10 +40,13 @@ for the tray icon.
 - **Kill switch** (optional): if the connection drops, nothing gets out until Pingo reconnects,
   even after a crash or a restart.
 - **Survives** sleep, Wi-Fi changes and switching between Wi-Fi and Ethernet.
+- **English and Persian** window, in light and dark, with a live status on the tray icon.
+- **No accounts, no ads, no tracking.** Pingo sends nothing to its developers.
 
 ## Install
 
-Download `PingoSetup-<version>.exe` from the releases page and run it. It needs 64-bit Windows
+Download `PingoSetup-<version>.exe` from the
+[latest release](https://github.com/younesvatan78/pingo/releases/latest) and run it. It needs 64-bit Windows
 10 or 11. The installer adds the Pingo service, a Start menu shortcut and the tray icon, which
 starts with Windows. Uninstall it from Settings → Apps; you will be asked whether to keep your
 servers.
@@ -33,6 +56,30 @@ the installer: click **More info**, then **Run anyway**.
 
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`. Releases are built from tags by
 GitHub Actions, so anyone can check that a published file matches the source.
+
+## Questions
+
+**How do I use a VLESS REALITY (or VMess, Trojan, Shadowsocks) link on Windows?**
+Install Pingo, click **Add**, paste the link (or several, one per line) and press the switch.
+Links that start with `vless://`, `vmess://`, `trojan://`, `ss://`, `hy2://` / `hysteria2://`,
+`wireguard://` and `socks://` all work.
+
+**Can I use a V2Ray subscription link?**
+Yes. Paste the `https://` subscription address. Pingo shows its servers, the data used and the
+days left, and updates it automatically.
+
+**Is Pingo a proxy or a full VPN?**
+A full VPN. Pingo creates a network adapter (TUN) and sends all traffic through it, so apps
+that ignore proxy settings are covered too, and DNS does not leak to your ISP.
+
+**Does it work in Iran?**
+Yes. It fetches subscriptions through your servers when the
+subscription host is filtered, and its Iran direct mode keeps Iranian sites and apps (banks,
+shops, government sites) off the VPN, so they load fast and work normally.
+
+**Is it free?**
+Yes, free and open source under the GPL-3.0. Pingo is only the client: you need your own
+servers or a subscription from a provider.
 
 ## How it works
 
