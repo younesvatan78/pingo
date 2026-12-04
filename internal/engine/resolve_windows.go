@@ -10,7 +10,7 @@ import (
 )
 
 // adapterDNSServers lists the IPv4 DNS servers configured on connected adapters other
-// than Paya's own.
+// than Pingo's own.
 func adapterDNSServers() []string {
 	size := uint32(16 << 10)
 	for range 3 {

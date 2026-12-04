@@ -1,4 +1,4 @@
-module paya/app
+module pingo/app
 
 go 1.26.0
 
@@ -39,7 +39,7 @@ require (
 
 require (
 	golang.org/x/sys v0.49.0
-	paya v0.0.0
+	pingo v0.0.0
 )
 
-replace paya => ../
+replace pingo => ../

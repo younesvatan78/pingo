@@ -1,6 +1,6 @@
-# Paya
+# Pingo
 
-Paya (پایا, "steady") is a free, open-source VPN client for Windows built on
+Pingo (پینگو) is a free, open-source VPN client for Windows built on
 [Xray](https://github.com/XTLS/Xray-core). It routes the whole computer through the VPN, works
 with subscription links, and stays small: about 8 MB of RAM for the background service and 4 MB
 for the tray icon.
@@ -10,21 +10,21 @@ for the tray icon.
 - **Every Xray protocol**: VLESS (REALITY, Vision, XHTTP), VMess, Trojan, Shadowsocks (including
   2022), Hysteria2, WireGuard and SOCKS, over TCP, WebSocket, gRPC, HTTPUpgrade, XHTTP and mKCP.
 - **Subscriptions**: paste a subscription link, see data used and days left, and get automatic
-  updates. If the subscription host is filtered, Paya fetches it through one of your servers.
+  updates. If the subscription host is filtered, Pingo fetches it through one of your servers.
 - **Full tunnel**: every app, with DNS kept inside the tunnel and no leaks to your ISP.
   IPv6 works where the server supports it.
-- **Iran direct**: Iranian sites and apps skip the VPN. Paya uses a daily-updated list of
+- **Iran direct**: Iranian sites and apps skip the VPN. Pingo uses a daily-updated list of
   Iranian domains and IP ranges ([Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules))
   and Iranian DNS for Iranian names.
 - **Fastest server** at connect time, and an optional switch to a working server if yours stops.
-- **Kill switch** (optional): if the connection drops, nothing gets out until Paya reconnects,
+- **Kill switch** (optional): if the connection drops, nothing gets out until Pingo reconnects,
   even after a crash or a restart.
 - **Survives** sleep, Wi-Fi changes and switching between Wi-Fi and Ethernet.
 
 ## Install
 
-Download `PayaSetup-<version>.exe` from the releases page and run it. It needs 64-bit Windows
-10 or 11. The installer adds the Paya service, a Start menu shortcut and the tray icon, which
+Download `PingoSetup-<version>.exe` from the releases page and run it. It needs 64-bit Windows
+10 or 11. The installer adds the Pingo service, a Start menu shortcut and the tray icon, which
 starts with Windows. Uninstall it from Settings → Apps; you will be asked whether to keep your
 servers.
 
@@ -35,13 +35,13 @@ GitHub Actions, so anyone can check that a published file matches the source.
 
 | Part | What it does |
 |---|---|
-| `paya-service.exe` | A Windows service running as SYSTEM. It runs Xray and the tunnel adapter (Wintun, through sing-tun) and keeps the kill switch filters. It answers the window and the tray over the named pipe `\\.\pipe\paya`. |
-| `Paya.exe` | The window (Wails + Svelte, using WebView2). It starts only when opened; closing it does not disconnect. |
-| `paya-tray.exe` | The notification-area icon: connect, disconnect, route mode, open Paya. |
-| `payactl.exe` | A command-line client for the service (`payactl status`, `payactl connect`, ...). |
+| `pingo-service.exe` | A Windows service running as SYSTEM. It runs Xray and the tunnel adapter (Wintun, through sing-tun) and keeps the kill switch filters. It answers the window and the tray over the named pipe `\\.\pipe\pingo`. |
+| `Pingo.exe` | The window (Wails + Svelte, using WebView2). It starts only when opened; closing it does not disconnect. |
+| `pingo-tray.exe` | The notification-area icon: connect, disconnect, route mode, open Pingo. |
+| `pingoctl.exe` | A command-line client for the service (`pingoctl status`, `pingoctl connect`, ...). |
 
-Data lives in `%ProgramData%\Paya` (servers, settings, the Iran rules, logs).
-`paya-service killswitch-off`, run as administrator, removes the kill switch filters in an
+Data lives in `%ProgramData%\Pingo` (servers, settings, the Iran rules, logs).
+`pingo-service killswitch-off`, run as administrator, removes the kill switch filters in an
 emergency.
 
 ## Build
@@ -52,7 +52,7 @@ the [Wails CLI](https://wails.io) v2 and NSIS 3:
 ```sh
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 scripts/build-windows.sh      # the four .exe files in build/
-scripts/package-windows.sh    # plus build/PayaSetup-<version>.exe and SHA256SUMS.txt
+scripts/package-windows.sh    # plus build/PingoSetup-<version>.exe and SHA256SUMS.txt
 go test ./...                 # unit tests
 ```
 
@@ -65,8 +65,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 [SignPath Foundation](https://signpath.org).
 
 Release files are built from this repository by GitHub Actions and signed only after a
-maintainer approves each release. The signed files are `Paya.exe`, `paya-service.exe`,
-`paya-tray.exe`, `payactl.exe` and `PayaSetup-<version>.exe`. The installer also carries the
+maintainer approves each release. The signed files are `Pingo.exe`, `pingo-service.exe`,
+`pingo-tray.exe`, `pingoctl.exe` and `PingoSetup-<version>.exe`. The installer also carries the
 Microsoft WebView2 bootstrapper, signed by Microsoft.
 
 - Committers and reviewers: [younesvatan78](https://github.com/younesvatan78)
@@ -74,30 +74,30 @@ Microsoft WebView2 bootstrapper, signed by Microsoft.
 
 ## Privacy policy
 
-Paya has no accounts, no analytics and no telemetry. It sends nothing to its developers.
+Pingo has no accounts, no analytics and no telemetry. It sends nothing to its developers.
 It connects only to these places, for these reasons:
 
 - **Your servers and subscription addresses**, the ones you add. A subscription update is a
-  normal web request to the address you gave, with the user agent `Paya/0.1`.
+  normal web request to the address you gave, with the user agent `Pingo/0.1`.
 - **Connection checks**: a web request through your server to Cloudflare's 1.1.1.1 (and
   2606:4700:4700::1111 for IPv6) when you connect, test servers, or while connected, to measure
   ping and notice a dead server.
 - **DNS**: website names are looked up through your server, by default with Google's DNS
   (`https://8.8.8.8/dns-query`; you can change it in Settings). In Iran direct mode, Iranian
   names are looked up with the Iranian DNS servers 217.218.155.155 and 78.157.42.100 (also
-  changeable). To find your server's address before the tunnel is up, Paya asks your
+  changeable). To find your server's address before the tunnel is up, Pingo asks your
   computer's own DNS servers, then 1.1.1.1 and 8.8.8.8.
 - **The Iran site list**, only if you use Iran direct: downloaded from GitHub
   (`raw.githubusercontent.com`) or jsDelivr (`cdn.jsdelivr.net`) and refreshed every few days.
 - **Microsoft**, only during installation and only if the WebView2 Runtime is missing: the
   installer runs Microsoft's WebView2 bootstrapper, which downloads the runtime.
 
-Servers, subscriptions, settings and logs stay on your computer in `%ProgramData%\Paya`.
+Servers, subscriptions, settings and logs stay on your computer in `%ProgramData%\Pingo`.
 Uninstalling asks whether to delete them.
 
 ## License
 
-Paya is licensed under the [GNU General Public License v3.0](LICENSE).
+Pingo is licensed under the [GNU General Public License v3.0](LICENSE).
 
 It builds on [Xray-core](https://github.com/XTLS/Xray-core) (MPL-2.0),
 [sing-tun](https://github.com/SagerNet/sing-tun) (GPL-3.0) with

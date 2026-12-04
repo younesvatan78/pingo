@@ -1,8 +1,8 @@
-// paya-spike is the milestone-1 throwaway: xray-core in-process + sing-tun full tunnel.
+// pingo-spike is the milestone-1 throwaway: xray-core in-process + sing-tun full tunnel.
 // It answers: does the whole system route through xray on Windows, without DNS/IPv6
 // leaks or routing loops, and what does it cost in RAM/CPU?
 //
-// Usage (elevated): paya-spike.exe -config proxy.json -duration 5m
+// Usage (elevated): pingo-spike.exe -config proxy.json -duration 5m
 // The config is a normal xray JSON config; the first outbound is the proxy.
 // The process always exits after -duration, and Windows removes the WFP filters and the
 // Wintun adapter when it exits, so a stuck test can't leave the PC offline.
@@ -40,7 +40,7 @@ import (
 	"github.com/xtls/xray-core/infra/conf/serial"
 	_ "github.com/xtls/xray-core/main/distro/all"
 
-	"paya/internal/profile"
+	"pingo/internal/profile"
 )
 
 var (
@@ -149,7 +149,7 @@ func main() {
 		}
 	}
 	opts := tun.Options{
-		Name:                     "Paya",
+		Name:                     "Pingo",
 		Inet4Address:             []netip.Prefix{tunPrefix4},
 		Inet6Address:             []netip.Prefix{tunPrefix6},
 		MTU:                      9000,

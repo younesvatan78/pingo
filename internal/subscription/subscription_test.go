@@ -41,7 +41,7 @@ func serve(t *testing.T, body string, headers map[string]string) string {
 func TestFetchBase64WithHeaders(t *testing.T) {
 	u := serve(t, base64.StdEncoding.EncodeToString([]byte(links())), map[string]string{
 		"Subscription-Userinfo":   "upload=5969833106; download=81186846671; total=214748364800; expire=1797320322",
-		"Profile-Title":           "base64:" + base64.StdEncoding.EncodeToString([]byte("پایا test")),
+		"Profile-Title":           "base64:" + base64.StdEncoding.EncodeToString([]byte("پینگو test")),
 		"Profile-Update-Interval": "12",
 	})
 	r, err := Fetch(context.Background(), nil, u)
@@ -54,7 +54,7 @@ func TestFetchBase64WithHeaders(t *testing.T) {
 	if r.Profiles[0].Name != "First" {
 		t.Errorf("name %q", r.Profiles[0].Name)
 	}
-	if r.Title != "پایا test" {
+	if r.Title != "پینگو test" {
 		t.Errorf("title %q", r.Title)
 	}
 	if r.UpdateInterval != 12*time.Hour {
@@ -124,12 +124,12 @@ func TestParseUserInfo(t *testing.T) {
 	}
 }
 
-// TestRealSubscription fetches a real subscription when PAYA_TEST_SUB is set; it is skipped
+// TestRealSubscription fetches a real subscription when PINGO_TEST_SUB is set; it is skipped
 // otherwise, so real credentials never live in the repo.
 func TestRealSubscription(t *testing.T) {
-	u := os.Getenv("PAYA_TEST_SUB")
+	u := os.Getenv("PINGO_TEST_SUB")
 	if u == "" {
-		t.Skip("PAYA_TEST_SUB not set")
+		t.Skip("PINGO_TEST_SUB not set")
 	}
 	r, err := Fetch(context.Background(), nil, u)
 	if err != nil {

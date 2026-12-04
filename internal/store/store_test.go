@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"paya/internal/profile"
-	"paya/internal/subscription"
+	"pingo/internal/profile"
+	"pingo/internal/subscription"
 )
 
 const uuid = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
@@ -112,7 +112,7 @@ func TestSubscriptionRefreshKeepsIDs(t *testing.T) {
 
 func TestCorruptFileIsSetAside(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "paya.json"), []byte("{not json"), 0o600)
+	os.WriteFile(filepath.Join(dir, "pingo.json"), []byte("{not json"), 0o600)
 	s, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestCorruptFileIsSetAside(t *testing.T) {
 	if len(s.Snapshot().Servers) != 0 {
 		t.Error("expected empty store")
 	}
-	m, _ := filepath.Glob(filepath.Join(dir, "paya.json.broken-*"))
+	m, _ := filepath.Glob(filepath.Join(dir, "pingo.json.broken-*"))
 	if len(m) != 1 {
 		t.Error("broken file should be kept aside")
 	}

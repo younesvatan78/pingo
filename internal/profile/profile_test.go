@@ -183,12 +183,12 @@ func eq[T comparable](t *testing.T, got, want T) {
 	}
 }
 
-// TestRealLinks parses and xray-builds real links from PAYA_TEST_LINKS (newline separated);
+// TestRealLinks parses and xray-builds real links from PINGO_TEST_LINKS (newline separated);
 // skipped when unset, so real credentials never live in the repo.
 func TestRealLinks(t *testing.T) {
-	env := os.Getenv("PAYA_TEST_LINKS")
+	env := os.Getenv("PINGO_TEST_LINKS")
 	if env == "" {
-		t.Skip("PAYA_TEST_LINKS not set")
+		t.Skip("PINGO_TEST_LINKS not set")
 	}
 	ps, errs := ParseMany(env)
 	for _, e := range errs {

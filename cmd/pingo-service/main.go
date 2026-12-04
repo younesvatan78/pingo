@@ -1,12 +1,12 @@
-// paya-service is the Paya background service. It runs as LocalSystem so the window never
+// pingo-service is the Pingo background service. It runs as LocalSystem so the window never
 // needs admin rights: creating the tunnel adapter, routes and firewall filters happens here.
 //
-//	paya-service install     register and start the Windows service (admin)
-//	paya-service uninstall   stop and remove it (admin)
-//	paya-service run         run in this console (debugging; Ctrl+C to stop)
-//	paya-service stop        stop the service and wait for it (admin; used by the installer)
-//	paya-service version     print the version
-//	paya-service killswitch-off   remove the kill switch filters (admin; emergency)
+//	pingo-service install     register and start the Windows service (admin)
+//	pingo-service uninstall   stop and remove it (admin)
+//	pingo-service run         run in this console (debugging; Ctrl+C to stop)
+//	pingo-service stop        stop the service and wait for it (admin; used by the installer)
+//	pingo-service version     print the version
+//	pingo-service killswitch-off   remove the kill switch filters (admin; emergency)
 package main
 
 import (
@@ -20,26 +20,43 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"paya/internal/killswitch"
-	"paya/internal/version"
+	"pingo/internal/killswitch"
+	"pingo/internal/version"
 )
 
 const (
-	serviceName = "Paya"
-	displayName = "Paya VPN"
-	description = "Runs the Paya VPN tunnel. Stopping it disconnects the VPN."
+	serviceName = "Pingo"
+	displayName = "Pingo VPN"
+	description = "Runs the Pingo VPN tunnel. Stopping it disconnects the VPN."
 )
 
 func dataDir() string {
 	if pd := os.Getenv("ProgramData"); pd != "" {
-		return filepath.Join(pd, "Paya")
+		return filepath.Join(pd, "Pingo")
 	}
-	return filepath.Join(os.TempDir(), "paya-data")
+	return filepath.Join(os.TempDir(), "pingo-data")
+}
+
+// migrateFromPaya moves the data of Pingo's earlier name, Paya (until December 2026), into
+// place once: servers, subscriptions, settings, Iran rules and logs. It does nothing when the
+// new folder exists, and fails harmlessly while an old service still holds the files.
+func migrateFromPaya(dir string) {
+	old := filepath.Join(filepath.Dir(dir), "Paya")
+	if _, err := os.Stat(dir); err == nil {
+		return
+	}
+	if _, err := os.Stat(old); err != nil {
+		return
+	}
+	if os.Rename(old, dir) == nil {
+		os.Rename(filepath.Join(dir, "paya.json"), filepath.Join(dir, "pingo.json"))
+	}
 }
 
 func main() {
 	// Soft heap cap: the GC works harder near it instead of letting the heap balloon.
 	debug.SetMemoryLimit(64 << 20)
+	migrateFromPaya(dataDir()) // before anything creates the new folder
 	captureCrashes()
 
 	cmd := ""
@@ -69,15 +86,15 @@ func main() {
 		if isService() {
 			err = runAsService()
 		} else {
-			fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | stop | run | version | killswitch-off")
+			fmt.Fprintln(os.Stderr, "usage: pingo-service install | uninstall | stop | run | version | killswitch-off")
 			os.Exit(2)
 		}
 	default:
-		fmt.Fprintln(os.Stderr, "usage: paya-service install | uninstall | stop | run | version | killswitch-off")
+		fmt.Fprintln(os.Stderr, "usage: pingo-service install | uninstall | stop | run | version | killswitch-off")
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "paya-service:", err)
+		fmt.Fprintln(os.Stderr, "pingo-service:", err)
 		os.Exit(1)
 	}
 }

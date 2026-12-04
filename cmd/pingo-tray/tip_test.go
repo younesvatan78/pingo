@@ -10,7 +10,7 @@ func TestFitTipStaysWithinWindowsLimit(t *testing.T) {
 	for _, s := range []string{
 		strings.Repeat("a", 300),
 		strings.Repeat("😀", 100), // two UTF-16 units each
-		"Paya: connected\nGermany",
+		"Pingo: connected\nGermany",
 	} {
 		got := fitTip(s)
 		if n := len(utf16.Encode([]rune(got))); n > 127 {

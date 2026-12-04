@@ -1,4 +1,4 @@
-// Package api is the local protocol between the Paya window and the Paya service:
+// Package api is the local protocol between the Pingo window and the Pingo service:
 // newline-delimited JSON over a named pipe (a Unix socket elsewhere, for tests).
 //
 // Request:  {"id":1,"method":"connect","params":{...}}
@@ -19,7 +19,7 @@ import (
 )
 
 // PipeName is the Windows named pipe the service listens on.
-const PipeName = `\\.\pipe\paya`
+const PipeName = `\\.\pipe\pingo`
 
 type Request struct {
 	ID     int64           `json:"id"`

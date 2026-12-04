@@ -14,7 +14,7 @@ import (
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf/serial"
 
-	"paya/internal/profile"
+	"pingo/internal/profile"
 )
 
 const defaultDoH = "https://8.8.8.8/dns-query"

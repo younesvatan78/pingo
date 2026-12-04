@@ -1,4 +1,4 @@
-// Paya is the window of the Paya VPN client. It talks to the Paya service, which owns the
+// Pingo is the window of the Pingo VPN client. It talks to the Pingo service, which owns the
 // tunnel; closing the window does not disconnect.
 package main
 
@@ -18,7 +18,7 @@ var assets embed.FS
 func main() {
 	app := NewApp()
 	err := wails.Run(&options.App{
-		Title:     "Paya",
+		Title:     "Pingo",
 		Width:     400,
 		Height:    680,
 		MinWidth:  360,
@@ -30,7 +30,7 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 237, G: 241, B: 240, A: 1},
 		OnStartup:        app.startup,
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "paya-vpn-window-6f1d2c",
+			UniqueId: "pingo-vpn-window-6f1d2c",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
 				runtime.WindowUnminimise(app.ctx)
 				runtime.WindowShow(app.ctx)

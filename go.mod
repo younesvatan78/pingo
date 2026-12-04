@@ -1,4 +1,4 @@
-module paya
+module pingo
 
 go 1.26.0
 

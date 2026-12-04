@@ -20,10 +20,10 @@ import (
 	"github.com/xtls/xray-core/core"
 	_ "github.com/xtls/xray-core/main/distro/all" // register every xray protocol and transport
 
-	"paya/internal/profile"
+	"pingo/internal/profile"
 )
 
-const AdapterName = "Paya"
+const AdapterName = "Pingo"
 
 var (
 	tunPrefix4 = netip.MustParsePrefix("172.18.0.1/30")

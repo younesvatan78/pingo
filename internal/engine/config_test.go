@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"testing"
 
-	"paya/internal/geo"
-	"paya/internal/profile"
+	"pingo/internal/geo"
+	"pingo/internal/profile"
 )
 
 const testLink = "vless://11111111-2222-3333-4444-555555555555@203.0.113.5:443?security=reality&sni=example.com&pbk=Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBLjzwBk&fp=chrome&type=tcp&flow=xtls-rprx-vision#test"
@@ -27,11 +27,11 @@ func TestBuildConfigGlobal(t *testing.T) {
 	}
 }
 
-// PAYA_GEO_DIR=<dir> downloads the Iran rules there (if needed) and builds a Bypass Iran config.
+// PINGO_GEO_DIR=<dir> downloads the Iran rules there (if needed) and builds a Bypass Iran config.
 func TestBuildConfigBypassIran(t *testing.T) {
-	dir := os.Getenv("PAYA_GEO_DIR")
+	dir := os.Getenv("PINGO_GEO_DIR")
 	if dir == "" {
-		t.Skip("set PAYA_GEO_DIR")
+		t.Skip("set PINGO_GEO_DIR")
 	}
 	if _, err := geo.Update(context.Background(), http.DefaultClient, dir, false); err != nil {
 		t.Fatal(err)

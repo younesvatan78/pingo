@@ -1,4 +1,4 @@
-// Package service is the Paya background service: it owns the tunnel engine and the data
+// Package service is the Pingo background service: it owns the tunnel engine and the data
 // store, keeps subscriptions fresh, and answers the window over the local API.
 package service
 
@@ -18,12 +18,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"paya/internal/api"
-	"paya/internal/engine"
-	"paya/internal/geo"
-	"paya/internal/killswitch"
-	"paya/internal/store"
-	"paya/internal/subscription"
+	"pingo/internal/api"
+	"pingo/internal/engine"
+	"pingo/internal/geo"
+	"pingo/internal/killswitch"
+	"pingo/internal/store"
+	"pingo/internal/subscription"
 )
 
 // UpgradeMarker, in the data folder, tells the next start that the service was stopped
@@ -70,7 +70,7 @@ type State struct {
 	Status engine.Status `json:"status"`
 	Data   store.Data    `json:"data"`
 	Rules  time.Time     `json:"rulesUpdatedAt"` // Iran rules download time; zero if none yet
-	// Blocking: the kill switch is holding internet access until Paya reconnects.
+	// Blocking: the kill switch is holding internet access until Pingo reconnects.
 	Blocking bool `json:"blocking"`
 }
 
@@ -233,7 +233,7 @@ func (s *Service) refresh(ctx context.Context, subID string) error {
 }
 
 // connect is a connect the user asked for. If it fails, the user is told and nothing
-// stays blocked: Paya is simply not connected.
+// stays blocked: Pingo is simply not connected.
 func (s *Service) connect(ctx context.Context, id string) error {
 	s.connectMu.Lock()
 	defer s.connectMu.Unlock()
@@ -247,7 +247,7 @@ func (s *Service) connect(ctx context.Context, id string) error {
 	return err
 }
 
-// disconnect is the user turning Paya off: the only way the kill switch lets go.
+// disconnect is the user turning Pingo off: the only way the kill switch lets go.
 func (s *Service) disconnect() {
 	s.connectMu.Lock()
 	defer s.connectMu.Unlock()

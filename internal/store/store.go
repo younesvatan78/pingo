@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"paya/internal/profile"
-	"paya/internal/subscription"
+	"pingo/internal/profile"
+	"pingo/internal/subscription"
 )
 
 // Server is one entry in the server list.
@@ -52,7 +52,7 @@ type Settings struct {
 	Mode       string   `json:"mode,omitempty"`    // "global" (default) or "bypass-iran"
 	IranDNS    []string `json:"iranDns,omitempty"` // Bypass Iran resolvers; empty = defaults
 	AutoSwitch bool     `json:"autoSwitch"`        // move to the fastest working server if this one dies
-	KillSwitch bool     `json:"killSwitch"`        // block internet while Paya should be on but is not
+	KillSwitch bool     `json:"killSwitch"`        // block internet while Pingo should be on but is not
 }
 
 // Data is the whole file.
@@ -72,12 +72,12 @@ type Store struct {
 
 var ErrNotFound = errors.New("not found")
 
-// Open loads dir/paya.json, or starts empty with defaults.
+// Open loads dir/pingo.json, or starts empty with defaults.
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "paya.json"),
+	s := &Store{path: filepath.Join(dir, "pingo.json"),
 		d: Data{Version: 1, Settings: Settings{Mux: true}}}
 	raw, err := os.ReadFile(s.path)
 	switch {

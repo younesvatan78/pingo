@@ -1,6 +1,6 @@
 //go:build ignore
 
-// icongen draws the Paya app icon: a firouzeh (turquoise) rounded square with a white ring
+// icongen draws the Pingo app icon: a firouzeh (turquoise) rounded square with a white ring
 // and centre dot. It writes app/build/appicon.png (1024 px) and app/build/windows/icon.ico
 // (16-256 px). Run from the repository root: go run scripts/icongen/main.go
 package main

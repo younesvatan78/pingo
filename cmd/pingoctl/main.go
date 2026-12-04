@@ -1,14 +1,14 @@
-// payactl talks to the Paya service from the command line.
+// pingoctl talks to the Pingo service from the command line.
 //
-//	payactl status
-//	payactl add-sub <url>          payactl add <share link>
-//	payactl refresh [sub-id]       payactl test [server-id...]
-//	payactl connect [server-id]    payactl disconnect
-//	payactl select <server-id>     payactl delete <id>
-//	payactl set mux=on|off autoconnect=on|off doh=<url> mode=global|bypass-iran
+//	pingoctl status
+//	pingoctl add-sub <url>          pingoctl add <share link>
+//	pingoctl refresh [sub-id]       pingoctl test [server-id...]
+//	pingoctl connect [server-id]    pingoctl disconnect
+//	pingoctl select <server-id>     pingoctl delete <id>
+//	pingoctl set mux=on|off autoconnect=on|off doh=<url> mode=global|bypass-iran
 //	            autoswitch=on|off irandns=<ip,ip>
-//	payactl logs                   payactl update-rules
-//	payactl watch                  (stream live events)
+//	pingoctl logs                   pingoctl update-rules
+//	pingoctl watch                  (stream live events)
 package main
 
 import (
@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"paya/internal/api"
-	"paya/internal/store"
+	"pingo/internal/api"
+	"pingo/internal/store"
 )
 
 // state mirrors service.State without importing the service (and with it all of xray).
@@ -51,7 +51,7 @@ func main() {
 	defer cancel()
 	conn, err := api.Dial(ctx)
 	if err != nil {
-		fail(fmt.Errorf("cannot reach the Paya service (is it installed and running?): %w", err))
+		fail(fmt.Errorf("cannot reach the Pingo service (is it installed and running?): %w", err))
 	}
 	cl := api.NewClient(conn)
 	defer cl.Close()
@@ -203,6 +203,6 @@ func fail(err error) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: payactl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch")
+	fmt.Fprintln(os.Stderr, "usage: pingoctl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch")
 	os.Exit(2)
 }

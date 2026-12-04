@@ -1,5 +1,5 @@
-// paya-tray is Paya's notification-area icon. It is small and always running; the window
-// (Paya.exe, which carries WebView2) starts only when opened and exits when closed.
+// pingo-tray is Pingo's notification-area icon. It is small and always running; the window
+// (Pingo.exe, which carries WebView2) starts only when opened and exits when closed.
 // Left click opens the window; right click shows the menu.
 package main
 
@@ -18,7 +18,7 @@ import (
 
 	"fyne.io/systray"
 
-	"paya/internal/api"
+	"pingo/internal/api"
 )
 
 type status struct {
@@ -111,23 +111,23 @@ func main() {
 }
 
 func (t *tray) ready() {
-	systray.SetTitle("Paya")
+	systray.SetTitle("Pingo")
 	systray.SetIcon(t.iconOff)
-	systray.SetTooltip("Paya")
+	systray.SetTooltip("Pingo")
 	systray.SetOnTapped(openWindow)
 
-	t.head = systray.AddMenuItem("Paya", "")
+	t.head = systray.AddMenuItem("Pingo", "")
 	t.head.Disable()
 	t.subWarn = systray.AddMenuItem("", "Renew or top up the subscription with your provider")
 	t.subWarn.Disable()
 	t.subWarn.Hide()
 	t.toggle = systray.AddMenuItem("Connect", "")
 	systray.AddSeparator()
-	t.global = systray.AddMenuItemCheckbox("All traffic through Paya", "", true)
+	t.global = systray.AddMenuItemCheckbox("All traffic through Pingo", "", true)
 	t.bypass = systray.AddMenuItemCheckbox("Iranian sites direct", "", false)
 	systray.AddSeparator()
-	t.open = systray.AddMenuItem("Open Paya", "")
-	t.quit = systray.AddMenuItem("Hide this icon", "Paya stays connected; open Paya from the Start menu to get the icon back")
+	t.open = systray.AddMenuItem("Open Pingo", "")
+	t.quit = systray.AddMenuItem("Hide this icon", "Pingo stays connected; open Pingo from the Start menu to get the icon back")
 
 	go t.clicks()
 	go t.watch()
@@ -206,7 +206,7 @@ func (t *tray) update(f func()) {
 	icon, head, toggle := "off", "Not connected", "Connect"
 	switch {
 	case !t.service:
-		head = "Paya service is not running"
+		head = "Pingo service is not running"
 		t.toggle.Disable()
 	case t.st.State == "connected":
 		icon, head, toggle = "on", "Connected to "+t.st.Profile, "Disconnect"
@@ -215,7 +215,7 @@ func (t *tray) update(f func()) {
 	case t.st.State == "disconnecting":
 		icon, head = "wait", "Disconnecting…"
 	case t.blocking:
-		icon, head, toggle = "wait", "Internet blocked until Paya reconnects", "Turn off and unblock"
+		icon, head, toggle = "wait", "Internet blocked until Pingo reconnects", "Turn off and unblock"
 	case t.st.Error != "":
 		head = "Not connected: " + shorten(t.st.Error, 60)
 	}
@@ -280,24 +280,24 @@ func (t *tray) summary() string {
 	var lines []string
 	switch {
 	case !t.service:
-		lines = []string{"Paya: service not running"}
+		lines = []string{"Pingo: service not running"}
 	case t.st.State == "connected":
 		lines = []string{
-			"Paya: connected",
+			"Pingo: connected",
 			shorten(plainName(t.st.Profile), 40),
 			fmt.Sprintf("↓ %s   ↑ %s   %d ms", rate(t.downRate), rate(t.upRate), t.st.Latency/1e6),
 			route + "   " + elapsed(time.Since(t.st.Since)),
 		}
 	case t.st.State == "connecting":
-		lines = []string{"Paya: connecting…", route}
+		lines = []string{"Pingo: connecting…", route}
 	case t.st.State == "disconnecting":
-		lines = []string{"Paya: disconnecting…"}
+		lines = []string{"Pingo: disconnecting…"}
 	case t.blocking:
-		lines = []string{"Paya: internet blocked", "Reconnecting…"}
+		lines = []string{"Pingo: internet blocked", "Reconnecting…"}
 	case t.st.Error != "":
-		lines = []string{"Paya: not connected", shorten(t.st.Error, 60)}
+		lines = []string{"Pingo: not connected", shorten(t.st.Error, 60)}
 	default:
-		lines = []string{"Paya: not connected", route}
+		lines = []string{"Pingo: not connected", route}
 	}
 	if w := t.data.subWarning(); w != "" && t.service {
 		lines = append(lines, "⚠ "+shorten(w, 40))
@@ -373,14 +373,14 @@ func call(method string, params any) {
 	cl.Call(ctx, method, params, nil)
 }
 
-// openWindow starts Paya.exe from the tray's own folder; the window's single-instance
+// openWindow starts Pingo.exe from the tray's own folder; the window's single-instance
 // lock brings an already open window to the front instead.
 func openWindow() {
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
-	cmd := exec.Command(filepath.Join(filepath.Dir(exe), "Paya.exe"))
+	cmd := exec.Command(filepath.Join(filepath.Dir(exe), "Pingo.exe"))
 	if cmd.Start() == nil {
 		go cmd.Wait()
 	}

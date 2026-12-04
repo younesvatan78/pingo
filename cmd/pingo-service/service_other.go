@@ -7,7 +7,7 @@ import (
 	"errors"
 	"io"
 
-	"paya/internal/service"
+	"pingo/internal/service"
 )
 
 // Non-Windows builds exist only so the code compiles and the API can be exercised in

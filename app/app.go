@@ -12,11 +12,11 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"paya/internal/api"
-	"paya/internal/version"
+	"pingo/internal/api"
+	"pingo/internal/version"
 )
 
-// App is the bridge between the window and the Paya service. It holds no state of its own:
+// App is the bridge between the window and the Pingo service. It holds no state of its own:
 // everything comes from the service, so closing the window never affects the tunnel.
 type App struct {
 	ctx context.Context
@@ -74,7 +74,7 @@ func (a *App) call(timeout time.Duration, method string, params, out any) error 
 		conn, err := api.Dial(a.ctx)
 		if err != nil {
 			a.mu.Unlock()
-			return errors.New("the Paya service is not running. Reinstall Paya or start the service from Windows Services.")
+			return errors.New("the Pingo service is not running. Reinstall Pingo or start the service from Windows Services.")
 		}
 		cl = api.NewClient(conn)
 		a.cl = cl
@@ -192,5 +192,5 @@ func (a *App) SetKillSwitch(on bool) error {
 	return a.call(10*time.Second, "updateSettings", map[string]any{"killSwitch": on}, nil)
 }
 
-// Version is the Paya version this window was built as.
+// Version is the Pingo version this window was built as.
 func (a *App) Version() string { return version.Version }

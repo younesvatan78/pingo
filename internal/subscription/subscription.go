@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"paya/internal/profile"
+	"pingo/internal/profile"
 )
 
 // UserAgent is sent with every fetch. Panels pick the response format from it; an unknown
 // agent gets the universal base64 link list, which is what we want.
-const UserAgent = "Paya/0.1"
+const UserAgent = "Pingo/0.1"
 
 const maxBody = 4 << 20
 

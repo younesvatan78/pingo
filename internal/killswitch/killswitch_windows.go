@@ -1,12 +1,12 @@
 //go:build windows
 
-// Package killswitch blocks internet access outside the Paya tunnel with persistent Windows
+// Package killswitch blocks internet access outside the Pingo tunnel with persistent Windows
 // Filtering Platform (WFP) filters. Persistent filters survive a crash of the service and a
-// reboot, so nothing leaks between "the tunnel went away" and "Paya reconnected"; they are
+// reboot, so nothing leaks between "the tunnel went away" and "Pingo reconnected"; they are
 // removed only by Disable (the user disconnecting, or uninstalling).
 //
 // While enabled, these still work: loopback, the local network (private and link-local
-// ranges, DHCP), traffic sent from the tunnel's own addresses, and everything the Paya
+// ranges, DHCP), traffic sent from the tunnel's own addresses, and everything the Pingo
 // service itself sends (it has to reach the VPN server). Inbound connections, such as
 // remote desktop or SSH from the LAN, are not touched: only outbound connects are filtered.
 package killswitch
@@ -234,7 +234,7 @@ func Disable() error { return inTransaction(removeAll) }
 
 // Options are the addresses that keep working while the kill switch blocks.
 type Options struct {
-	ServiceExe string         // the Paya service; it alone may reach the internet directly
+	ServiceExe string         // the Pingo service; it alone may reach the internet directly
 	TunnelV4   netip.Prefix   // traffic sourced from the tunnel's addresses is allowed
 	TunnelV6   netip.Prefix   //
 	AllowLAN   bool           // private, link-local and multicast ranges, plus DHCP
@@ -274,8 +274,8 @@ func Enable(o Options) error {
 	}
 	defer call(procFreeMemory, uintptr(unsafe.Pointer(&appID)))
 
-	name, _ := windows.UTF16PtrFromString("Paya kill switch")
-	desc, _ := windows.UTF16PtrFromString("Blocks internet access outside the Paya VPN tunnel")
+	name, _ := windows.UTF16PtrFromString("Pingo kill switch")
+	desc, _ := windows.UTF16PtrFromString("Blocks internet access outside the Pingo VPN tunnel")
 	dd := displayData{name: name, description: desc}
 
 	return inTransaction(func(h uintptr) error {

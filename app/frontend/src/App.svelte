@@ -1,18 +1,18 @@
 <script>
   import { onMount } from 'svelte'
-  import * as Paya from '../wailsjs/go/main/App.js'
+  import * as Pingo from '../wailsjs/go/main/App.js'
   import { EventsOn, ClipboardGetText, ClipboardSetText } from '../wailsjs/runtime/runtime.js'
   import { en, fa, toFa } from './i18n.js'
 
   // Language: the user's choice, else Persian when Windows is set to Persian.
-  const savedLang = (() => { try { return localStorage.getItem('paya.lang') } catch { return null } })()
+  const savedLang = (() => { try { return localStorage.getItem('pingo.lang') } catch { return null } })()
   let lang = $state(savedLang === 'fa' || savedLang === 'en' ? savedLang : (navigator.language || '').toLowerCase().startsWith('fa') ? 'fa' : 'en')
   const t = $derived(lang === 'fa' ? fa : en)
   const num = (x) => (lang === 'fa' ? toFa(x) : String(x))
   $effect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr'
-    try { localStorage.setItem('paya.lang', lang) } catch {}
+    try { localStorage.setItem('pingo.lang', lang) } catch {}
   })
 
   const protoNames = { vless: 'VLESS', vmess: 'VMess', trojan: 'Trojan', shadowsocks: 'Shadowsocks', hysteria2: 'Hysteria2', wireguard: 'WireGuard', socks: 'SOCKS' }
@@ -85,12 +85,12 @@
   }
 
   async function load() {
-    try { apply(await Paya.State()); service = true } catch { service = false }
+    try { apply(await Pingo.State()); service = true } catch { service = false }
   }
 
   onMount(() => {
     load()
-    Paya.Version().then((v) => (appVersion = v)).catch(() => {})
+    Pingo.Version().then((v) => (appVersion = v)).catch(() => {})
     const offs = [
       EventsOn('state', apply),
       EventsOn('status', onStatus),
@@ -129,33 +129,33 @@
   }
 
   function toggle() {
-    if (on || st === 'connecting' || blocking) run(() => Paya.Disconnect())
-    else if (st === 'disconnected') run(() => Paya.Connect(selected))
+    if (on || st === 'connecting' || blocking) run(() => Pingo.Disconnect())
+    else if (st === 'disconnected') run(() => Pingo.Connect(selected))
   }
 
   function choose(id) {
     armed = ''
     if (id === selected && (on || pending)) return
     const sv = servers.find((x) => x.id === id)
-    if (on && sv && sv.profile.name === status.profile) { run(() => Paya.Select(id)); return }
-    if (on) run(() => Paya.Connect(id))
-    else run(() => Paya.Select(id))
+    if (on && sv && sv.profile.name === status.profile) { run(() => Pingo.Select(id)); return }
+    if (on) run(() => Pingo.Connect(id))
+    else run(() => Pingo.Select(id))
   }
 
   // Turning automatic off keeps the server in use (or the quickest one), so nothing reconnects.
   function setAuto(v) {
-    if (v) { run(() => Paya.Select('auto')); return }
+    if (v) { run(() => Pingo.Select('auto')); return }
     const live = on && servers.find((x) => x.profile.name === status.profile)
     const tested = servers.filter((x) => x.latencyMs > 0).sort((x, y) => x.latencyMs - y.latencyMs)
     const pick = live || tested[0] || servers[0]
-    if (pick) run(() => Paya.Select(pick.id))
+    if (pick) run(() => Pingo.Select(pick.id))
   }
 
   function remove(id) {
     if (armed !== id) { armed = id; return }
     armed = ''
     menu = ''
-    run(() => Paya.Delete(id))
+    run(() => Pingo.Delete(id))
   }
 
   async function openAdd() {
@@ -168,7 +168,7 @@
   }
 
   async function submitAdd() {
-    const msg = await run(() => Paya.Add(addText), 'add')
+    const msg = await run(() => Pingo.Add(addText), 'add')
     if (msg) { say(msg); view = 'home' }
   }
 
@@ -180,21 +180,21 @@
 
   async function saveIranDNS() {
     if (iranDnsText.trim() === (data.settings?.iranDns || []).join(', ')) return
-    if (await run(async () => { await Paya.SetIranDNS(iranDnsText); return true })) say(t.saved)
+    if (await run(async () => { await Pingo.SetIranDNS(iranDnsText); return true })) say(t.saved)
   }
 
   async function saveDNS() {
     if (dnsText.trim() === (data.settings?.doh || '')) return
-    if (await run(async () => { await Paya.SetDoH(dnsText.trim()); return true })) say(t.saved)
+    if (await run(async () => { await Pingo.SetDoH(dnsText.trim()); return true })) say(t.saved)
   }
 
   async function updateRules() {
-    if (await run(async () => { await Paya.UpdateRules(); return true }, 'rules')) say(t.rulesDone)
+    if (await run(async () => { await Pingo.UpdateRules(); return true }, 'rules')) say(t.rulesDone)
   }
 
   async function openLogs() {
     view = 'logs'
-    logLines = (await run(() => Paya.Logs())) || []
+    logLines = (await run(() => Pingo.Logs())) || []
     requestAnimationFrame(() => logBox && (logBox.scrollTop = logBox.scrollHeight))
   }
 
@@ -388,7 +388,7 @@
           <div><dt>{t.time}</dt><dd>{since(status.since)}</dd></div>
         </dl>
       {:else if card === 'blocked'}
-        <button class="unblock" onclick={() => run(() => Paya.Disconnect())}>{t.unblock}</button>
+        <button class="unblock" onclick={() => run(() => Pingo.Disconnect())}>{t.unblock}</button>
       {/if}
       {#if st === 'connecting'}<span class="progress" aria-hidden="true"></span>{/if}
     </section>
@@ -396,16 +396,16 @@
     {#if service}
     <div class="route" role="radiogroup" aria-label="Route">
       <button role="radio" aria-checked={mode === 'global'} class:active={mode === 'global'} title={t.routeAllHint}
-        onclick={() => mode !== 'global' && run(() => Paya.SetMode('global'))}>{@render icon('globe', 16)}{t.routeAll}</button>
+        onclick={() => mode !== 'global' && run(() => Pingo.SetMode('global'))}>{@render icon('globe', 16)}{t.routeAll}</button>
       <button role="radio" aria-checked={mode === 'bypass-iran'} class:active={mode === 'bypass-iran'} title={t.routeIranHint}
-        onclick={() => mode !== 'bypass-iran' && run(() => Paya.SetMode('bypass-iran'))}>{@render icon('split', 16)}{t.routeIran}</button>
+        onclick={() => mode !== 'bypass-iran' && run(() => Pingo.SetMode('bypass-iran'))}>{@render icon('split', 16)}{t.routeIran}</button>
     </div>
     {/if}
 
     {#if servers.length}
       <div class="section-head">
         <h2>{t.servers}</h2>
-        <button class="chip" onclick={() => run(() => Paya.TestAll(), 'test')} disabled={busy === 'test'} title={t.testHint}>
+        <button class="chip" onclick={() => run(() => Pingo.TestAll(), 'test')} disabled={busy === 'test'} title={t.testHint}>
           {@render icon('gauge', 16)}{busy === 'test' ? t.testing : t.test}
         </button>
         <button class="chip strong" onclick={openAdd}>{@render icon('plus', 16)}{t.add}</button>
@@ -436,7 +436,7 @@
                 {/if}
               </div>
               <button class="iconbtn sm" class:spin={busy === 'refresh:' + sub.id} disabled={busy === 'refresh:' + sub.id}
-                onclick={() => run(() => Paya.Refresh(sub.id), 'refresh:' + sub.id)} aria-label={t.update} title={t.update}>
+                onclick={() => run(() => Pingo.Refresh(sub.id), 'refresh:' + sub.id)} aria-label={t.update} title={t.update}>
                 {@render icon('refresh', 17)}
               </button>
               <div class="menu-wrap">
@@ -518,10 +518,10 @@
 
       <h2 class="sec">{t.secConnection}</h2>
       <div class="group">
-        {@render toggleRow(t.killSwitch, t.killSwitchHint, data.settings?.killSwitch, (v) => run(() => Paya.SetKillSwitch(v)))}
-        {@render toggleRow(t.autoSwitch, t.autoSwitchHint, data.settings?.autoSwitch, (v) => run(() => Paya.SetAutoSwitch(v)))}
-        {@render toggleRow(t.autoConnect, t.autoConnectHint, data.settings?.autoConnect, (v) => run(() => Paya.SetAutoConnect(v)))}
-        {@render toggleRow(t.mux, t.muxHint, data.settings?.mux, (v) => run(() => Paya.SetMux(v)))}
+        {@render toggleRow(t.killSwitch, t.killSwitchHint, data.settings?.killSwitch, (v) => run(() => Pingo.SetKillSwitch(v)))}
+        {@render toggleRow(t.autoSwitch, t.autoSwitchHint, data.settings?.autoSwitch, (v) => run(() => Pingo.SetAutoSwitch(v)))}
+        {@render toggleRow(t.autoConnect, t.autoConnectHint, data.settings?.autoConnect, (v) => run(() => Pingo.SetAutoConnect(v)))}
+        {@render toggleRow(t.mux, t.muxHint, data.settings?.mux, (v) => run(() => Pingo.SetMux(v)))}
       </div>
 
       <h2 class="sec">{t.secIran}</h2>

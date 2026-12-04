@@ -1,17 +1,17 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "Paya",
-  "outputfilename": "Paya",
+  "name": "Pingo",
+  "outputfilename": "Pingo",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "Paya contributors"
+    "name": "Pingo contributors"
   },
   "info": {
-    "companyName": "Paya",
-    "productName": "Paya",
+    "companyName": "Pingo",
+    "productName": "Pingo",
     "productVersion": "0.1.0",
     "copyright": "GPL-3.0",
     "comments": "Xray VPN client"

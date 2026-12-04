@@ -8,13 +8,13 @@ import (
 )
 
 // A windowed process has no console: send systray errors and Go crash reports to
-// %LOCALAPPDATA%\Paya\tray.log instead of nowhere.
+// %LOCALAPPDATA%\Pingo\tray.log instead of nowhere.
 func init() {
 	base, err := os.UserCacheDir() // %LOCALAPPDATA% on Windows
 	if err != nil {
 		return
 	}
-	dir := filepath.Join(base, "Paya")
+	dir := filepath.Join(base, "Pingo")
 	if os.MkdirAll(dir, 0o700) != nil {
 		return
 	}

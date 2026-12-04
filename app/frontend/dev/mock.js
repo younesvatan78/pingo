@@ -2,7 +2,7 @@
 //   npm run dev, then open /preview.html?s=on (scenarios: off on connecting empty error blocking nosvc)
 // Add &v=settings|add|logs to open another view, and &dark=1 for the dark theme.
 const q = new URLSearchParams(location.search)
-localStorage.setItem('paya.lang', q.get('lang') || 'en')
+localStorage.setItem('pingo.lang', q.get('lang') || 'en')
 const scen = q.get('s') || 'off'
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString()
 const day = 86400000

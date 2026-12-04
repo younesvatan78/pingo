@@ -1,8 +1,12 @@
-# Paya — Windows Xray client: plan
+# Pingo — Windows Xray client: plan
 
 Goal: a modern, minimal, low-RAM Windows client (Shadowrocket-style) for Xray. It tunnels
 the whole system, supports every Xray protocol, and imports subscription links.
 Open source (GPL-3.0) and free for everyone.
+
+Named **Paya** until 2026-12-04, then renamed **Pingo** (پینگو): پایا is also the name of the
+Central Bank's interbank transfer system and made the app sound official. The installer removes an
+old Paya install and the service moves `%ProgramData%\Paya` to `%ProgramData%\Pingo` once.
 
 ## Architecture
 
@@ -29,7 +33,7 @@ Two Go processes:
 - Protocols: VLESS (REALITY/Vision/XHTTP), VMess, Trojan, SS + SS-2022, SOCKS/HTTP, WireGuard,
   Hysteria2 if this xray version supports it.
 - Transports: tcp/ws/grpc/httpupgrade/xhttp/kcp; security: tls/reality.
-- Import: paste links, QR code from screen, `paya://import?url=` deep link.
+- Import: paste links, QR code from screen, `pingo://import?url=` deep link.
 - Subscriptions: base64 / plain / SIP008, auto-update, `subscription-userinfo` quota
   and expiry display (3x-ui sends it).
 - Modes: Global / Bypass Iran (geoip:ir, geosite:category-ir, LAN direct) / Custom rules.
@@ -64,11 +68,11 @@ Next, roughly in order:
 1. **Code signing**: see "Code signing (SignPath Foundation)" below; `release.yml` is ready and
    signs once the SignPath variables are set.
 2. **First release**: `git tag v0.1.0 && git push origin v0.1.0` (release.yml builds and publishes
-   `PayaSetup-<version>.exe` and `SHA256SUMS.txt`). The release workflow has not run yet.
+   `PingoSetup-<version>.exe` and `SHA256SUMS.txt`). The release workflow has not run yet.
 3. **Open checks**: SS-2022 at runtime (no link tested yet); failover against a server that really
    dies (Windows Firewall cannot simulate it under sing-tun's WFP filters); a few days of use with
-   the old garbage collector to confirm the crash is gone (`%ProgramData%\Paya\logs\crash.log`).
-4. **Ideas not started**: `paya://` links to add a subscription in one click, auto-update of Paya
+   the old garbage collector to confirm the crash is gone (`%ProgramData%\Pingo\logs\crash.log`).
+4. **Ideas not started**: `pingo://` links to add a subscription in one click, auto-update of Pingo
    itself, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
    Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon.
 
@@ -85,15 +89,15 @@ App Store. Revisit then.
 
 | Part | Windows file | macOS |
 |---|---|---|
-| Service | `cmd/paya-service/service_windows.go` (SCM) | launchd daemon `/Library/LaunchDaemons/org.paya.service.plist`, root, `KeepAlive` for crash restart; same `running`/`upgrading` markers |
-| API transport | `internal/api/pipe_windows.go` (named pipe) | Unix socket `/var/run/paya.sock`, group `admin` or `staff` read/write |
-| Kill switch | `internal/killswitch/killswitch_windows.go` (WFP) | pf anchor `org.paya` loaded with `pfctl -a`: pass on `utun*`, loopback, LAN, DHCP and the service's own traffic (route-to the physical interface / user `root`), block the rest; enable pf with a reference token (`pfctl -E`/`-X`) so other users of pf are not disturbed; survives crash; reboot needs the daemon to reload it |
+| Service | `cmd/pingo-service/service_windows.go` (SCM) | launchd daemon `/Library/LaunchDaemons/org.pingo.service.plist`, root, `KeepAlive` for crash restart; same `running`/`upgrading` markers |
+| API transport | `internal/api/pipe_windows.go` (named pipe) | Unix socket `/var/run/pingo.sock`, group `admin` or `staff` read/write |
+| Kill switch | `internal/killswitch/killswitch_windows.go` (WFP) | pf anchor `org.pingo` loaded with `pfctl -a`: pass on `utun*`, loopback, LAN, DHCP and the service's own traffic (route-to the physical interface / user `root`), block the rest; enable pf with a reference token (`pfctl -E`/`-X`) so other users of pf are not disturbed; survives crash; reboot needs the daemon to reload it |
 | DNS | sing-tun hijack + WFP port-53 block | sing-tun routes; set the tunnel DNS as system DNS via SystemConfiguration (`scutil`) for every service, restore on disconnect and after a crash (keep the old values in the data dir) |
 | Server lookup | `internal/engine/resolve_windows.go` | `/etc/resolv.conf` / `scutil --dns` servers, then 1.1.1.1/8.8.8.8 |
 | Bind to NIC | `IP_UNICAST_IF` | `IP_BOUND_IF` (sing supports it); interface monitor via route socket (sing-tun) |
 | Single instance, tray start | `single_windows.go`, `app/tray_windows.go` | lock file; LaunchAgent for the tray at login |
-| Data and logs | `%ProgramData%\Paya` | `/Library/Application Support/Paya`, logs in `/Library/Logs/Paya` |
-| Installer | NSIS | `.pkg` (`pkgbuild` + `productbuild`): app to `/Applications/Paya.app` (window + tray inside), daemon binary, LaunchDaemon + LaunchAgent plists, postinstall loads them; uninstall script in the app |
+| Data and logs | `%ProgramData%\Pingo` | `/Library/Application Support/Pingo`, logs in `/Library/Logs/Pingo` |
+| Installer | NSIS | `.pkg` (`pkgbuild` + `productbuild`): app to `/Applications/Pingo.app` (window + tray inside), daemon binary, LaunchDaemon + LaunchAgent plists, postinstall loads them; uninstall script in the app |
 | Build | cross-compiled on Linux | needs a Mac (Wails/cgo for the window and tray); universal binary (arm64 + amd64) via `lipo`; a macOS GitHub runner for releases |
 
 **Distribution**: without Apple Developer ID signing + notarization ($99/year), Gatekeeper blocks
@@ -102,7 +106,7 @@ SignPath covers Windows only.
 
 **Steps**
 1. M-mac-1: daemon + unix socket + utun tunnel on a test Mac, all traffic and
-   Iran direct, payactl working; window and tray built natively.
+   Iran direct, pingoctl working; window and tray built natively.
 2. M-mac-2: pf kill switch, system DNS handling and restore, sleep/Wi-Fi changes, crash restart.
 3. M-mac-3: `.pkg`, LaunchAgent tray, uninstall, CI on a macOS runner, signing/notarization
    once there is a developer account.
@@ -133,11 +137,11 @@ Plan:
    two-pass build with `!uninstfinalize`).
 
 Testing: cross-compile here, run on a real Windows PC. `scripts/package-windows.sh`, then install
-`build/PayaSetup-<version>.exe` (silent: `/S`). The tray autostarts at sign-in; the window starts
+`build/PingoSetup-<version>.exe` (silent: `/S`). The tray autostarts at sign-in; the window starts
 the tray if it is missing.
 
 ## M1 spike findings (2026-12-03, Win10 22H2, VLESS+REALITY server)
-Code: `cmd/paya-spike`. Verified working: full tunnel v4+v6, YouTube, Cloudflare challenge
+Code: `cmd/pingo-spike`. Verified working: full tunnel v4+v6, YouTube, Cloudflare challenge
 (the loop seen in Firefox was a bad ad-block extension; Edge and private Firefox pass),
 SSH from LAN while up, no adapter or WFP leftovers after crash, kill or exit.
 
@@ -179,10 +183,10 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   hysteria2/hy2 incl. port ranges, wireguard, socks) plus the xray outbound builder (flat
   address/port form). Every test compiles the outbound with **xray's own config builder**,
   with and without mux, so a wrong field fails in `go test`, not on a user's PC.
-  Real-link test: `PAYA_TEST_LINKS=... go test ./internal/profile -run TestRealLinks -v`.
+  Real-link test: `PINGO_TEST_LINKS=... go test ./internal/profile -run TestRealLinks -v`.
 - `internal/subscription`: fetch + decode (base64 std/url/wrapped, plain list, SIP008),
   `subscription-userinfo` (quota/expiry), `profile-title` (incl. base64:), update interval,
-  4 MiB cap. Real test: `PAYA_TEST_SUB=<url> go test ./internal/subscription -run TestReal -v`.
+  4 MiB cap. Real test: `PINGO_TEST_SUB=<url> go test ./internal/subscription -run TestReal -v`.
 - Xray v26.3.27 breaking changes the builder handles:
   - `allowInsecure` is removed (config refuses to start): links with it get a warning,
     `pcs=` maps to `pinnedPeerCertSha256`.
@@ -201,22 +205,22 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
 
 ## M3 progress (2026-12-03)
 
-- `internal/store`: servers, subscriptions and settings in `%ProgramData%\Paya\paya.json`
+- `internal/store`: servers, subscriptions and settings in `%ProgramData%\Pingo\pingo.json`
   (atomic writes; a corrupt file is set aside as `.broken-*`). A subscription refresh keeps
   server IDs (matched by link, then by name), so the selection survives updates.
-- `internal/api`: newline-delimited JSON over the named pipe `\\.\pipe\paya`
+- `internal/api`: newline-delimited JSON over the named pipe `\\.\pipe\pingo`
   (SYSTEM and admins full, interactive users read/write). `watch` streams `state`, `status`
   (every 1 s while connected and someone watches) and `data` events.
-- `internal/service` + `cmd/paya-service`: Windows service (auto start, restart on crash
-  2 s / 5 s / 30 s), log at `%ProgramData%\Paya\logs\service.log` (4 MB, one old file kept),
+- `internal/service` + `cmd/pingo-service`: Windows service (auto start, restart on crash
+  2 s / 5 s / 30 s), log at `%ProgramData%\Pingo\logs\service.log` (4 MB, one old file kept),
   subscription auto-update (12 h default), latency tests 6 at a time, connect at boot if it
-  was connected at shutdown. `paya-service install|uninstall|run`.
-- `cmd/payactl`: CLI for the service (status, add, add-sub, test, connect, ...).
+  was connected at shutdown. `pingo-service install|uninstall|run`.
+- `cmd/pingoctl`: CLI for the service (status, add, add-sub, test, connect, ...).
 - `app/`: Wails v2 + Svelte 5 window (its own Go module). It only talks to the service;
   closing it leaves the tunnel up. One paste box takes a subscription URL or share links
   (clipboard pre-filled). Strings are in one table for a later Persian/RTL version.
   Build: `cd app && wails build -platform windows/amd64 -trimpath -ldflags "-s -w"`.
-- Memory on the PC: service 20 MB working set at idle; window: Paya.exe 64 MB plus
+- Memory on the PC: service 20 MB working set at idle; window: Pingo.exe 64 MB plus
   WebView2 (6 processes, 177 MB private). WebView2 is gone when the window is closed;
   M4's tray makes that the normal state. The service frees OS memory after latency
   tests and disconnects.
@@ -232,17 +236,17 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   proxy, ifconfig.ir saw the ISP's IP, and ipify saw the VPN.
 - **Iran rules**: `internal/geo` downloads `geosite-lite.dat` + `geoip-lite.dat` from
   Chocolate4U/Iran-v2ray-rules (raw GitHub, jsDelivr fallback), checks their SHA-256 and replaces
-  the files atomically into `%ProgramData%\Paya\geo`. They download on first use and are
+  the files atomically into `%ProgramData%\Pingo\geo`. They download on first use and are
   refreshed after 3 days; "Update now" is in Settings. Loaded rules add about 11 MB of xray heap.
 - **Fastest** (selection `auto`): tests every server at connect time and uses the quickest.
   **Switch when a server stops working**: the health check runs every 15 s; after 3 failures the
   service tests the rest and moves to the fastest working server, or stays put if none works
   (internet down). The failover path is untested in real conditions: Windows Firewall rules
   do not override sing-tun's WFP filters, so a dead server could not be simulated on the PC.
-- **Tray**: `paya-tray.exe` (fyne.io/systray). A ring icon means off, turquoise means on,
-  saffron means connecting. The menu has connect/disconnect, the route mode and Open Paya;
+- **Tray**: `pingo-tray.exe` (fyne.io/systray). A ring icon means off, turquoise means on,
+  saffron means connecting. The menu has connect/disconnect, the route mode and Open Pingo;
   left click opens the window. It runs alone, so the window and its WebView2 run only while open.
-- **Logs**: the service's `logs` API, shown in Settings → Logs with a copy button; `payactl logs`.
+- **Logs**: the service's `logs` API, shown in Settings → Logs with a copy button; `pingoctl logs`.
 - **Memory** (private working set, measured on the PC): service 7.6 MB, tray 4.4 MB,
   window process 7.5 MB plus WebView2 while open (GPU process disabled). Go 1.26 adds a 32 MiB
   `crypto/internal/fips140/drbg.memory` BSS buffer to every exe. It shows up in "private bytes"
@@ -254,22 +258,22 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
   "Green Tea" garbage collector (`mgcmark_greenteagc.go` scanObject, corrupted heap pointer),
   each time after a few switches. All binaries are now built by `scripts/build-windows.sh` with
   Go 1.26.11 (`toolchain` in go.mod) and `GOEXPERIMENT=nogreenteagc`. No crash since then.
-  Crash reports now go to `%ProgramData%\Paya\logs\crash.log` (`debug.SetCrashOutput`), and
-  the tray's to `%LOCALAPPDATA%\Paya\tray.log`.
+  Crash reports now go to `%ProgramData%\Pingo\logs\crash.log` (`debug.SetCrashOutput`), and
+  the tray's to `%LOCALAPPDATA%\Pingo\tray.log`.
 - **Recovery**: SCM restarts the service after 1 s / 2 s / 5 s. A `running` marker file detects a
   crashed previous run, and the service then reconnects if it was connected, whatever the
   start-up setting says. The window shows "waiting for the service" instead of an empty list.
-- **Kill switch** (`internal/killswitch`, setting "Block the internet if Paya drops", off by
-  default): persistent WFP filters in Paya's own sublayer (weight 0xFFFF) on ALE_AUTH_CONNECT
+- **Kill switch** (`internal/killswitch`, setting "Block the internet if Pingo drops", off by
+  default): persistent WFP filters in Pingo's own sublayer (weight 0xFFFF) on ALE_AUTH_CONNECT
   v4/v6. They permit the service exe (app ID), loopback, sources in the tunnel's prefixes,
   LAN/link-local/multicast and DHCP, and hard-block everything else. Inbound connections
   are untouched. The filters stay through a crash and a reboot. They are added when the user
   connects and removed on an explicit disconnect, on a failed user-started connect, on
-  uninstall, or with `paya-service killswitch-off`. Verified: with the service killed,
+  uninstall, or with `pingo-service killswitch-off`. Verified: with the service killed,
   nothing leaked for the whole 8.5 s gap, then it reconnected by itself.
 - **Intent vs state**: `wantOn` (user intent) survives switches, failovers and crashes. While
   wanted and down, the service retries every 20 s, and the window and tray show "blocked until
-  Paya reconnects" with a button to turn off and unblock.
+  Pingo reconnects" with a button to turn off and unblock.
 - **Self-healing**: on the 2nd failed health check the engine rebuilds its server connections
   in place (`Engine.Refresh`, no tunnel teardown). On the 3rd it either fails over (Fastest
   or auto-switch) or rebuilds again.
@@ -285,20 +289,20 @@ UDP idle timeout / QUIC policy, consider mux/XUDP to cut per-flow server connect
 
 ## M6 progress (2026-12-04)
 
-- **Installer** (`installer/paya.nsi`, NSIS 3; `scripts/package-windows.sh` builds everything into
-  `build/PayaSetup-<version>.exe` + `SHA256SUMS.txt`): per-machine install into Program Files,
-  service registered (`paya-service install` is idempotent and re-points an existing service),
+- **Installer** (`installer/pingo.nsi`, NSIS 3; `scripts/package-windows.sh` builds everything into
+  `build/PingoSetup-<version>.exe` + `SHA256SUMS.txt`): per-machine install into Program Files,
+  service registered (`pingo-service install` is idempotent and re-points an existing service),
   tray in HKLM Run, Start menu + desktop shortcuts, Apps & features entry, WebView2 bootstrapper
-  run only when the runtime is missing. Upgrades: `paya-service stop` leaves an `upgrading` marker
+  run only when the runtime is missing. Upgrades: `pingo-service stop` leaves an `upgrading` marker
   so the new service reconnects if it was connected. Uninstall removes the service, kill switch
-  filters, Run key and shortcuts, and asks whether to delete `%ProgramData%\Paya` (silent: kept).
+  filters, Run key and shortcuts, and asks whether to delete `%ProgramData%\Pingo` (silent: kept).
   Verified on the PC: silent install, uninstall and reinstall; servers and settings survived.
-- **Version**: `VERSION` file -> `-X paya/internal/version.Version`, window file properties, About line.
+- **Version**: `VERSION` file -> `-X pingo/internal/version.Version`, window file properties, About line.
 - **Icon**: `scripts/icongen` draws it (firouzeh rounded square, white ring and dot), replacing
   the Wails default.
 - **CI**: `.github/workflows/ci.yml` (vet incl. GOOS=windows, tests); `release.yml` builds and
   publishes on `v*` tags. Signing is wired but off: set repository secrets
-  `PAYA_SIGN_PFX_BASE64` and `PAYA_SIGN_PASSWORD` (osslsigncode, SHA-256, DigiCert timestamp).
+  `PINGO_SIGN_PFX_BASE64` and `PINGO_SIGN_PASSWORD` (osslsigncode, SHA-256, DigiCert timestamp).
   Certificate options: SignPath Foundation (free for OSS, review needed), Certum Open Source
   code signing (cheap, smart card), Azure Trusted Signing (monthly fee; limited eligibility).
 - Connect probe retries once (fixes "server did not respond" during rapid switching).

@@ -15,9 +15,9 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
-	"paya/internal/killswitch"
-	"paya/internal/service"
-	"paya/internal/version"
+	"pingo/internal/killswitch"
+	"pingo/internal/service"
+	"pingo/internal/version"
 )
 
 func isService() bool {
@@ -30,14 +30,14 @@ func runService(ctx context.Context, extra io.Writer) error {
 	if err != nil {
 		return err
 	}
-	log.Info("paya service starting", "version", version.Version, "data", dataDir(), "pid", os.Getpid())
+	log.Info("pingo service starting", "version", version.Version, "data", dataDir(), "pid", os.Getpid())
 	s, err := service.New(dataDir(), log)
 	if err != nil {
 		log.Error("start failed", "err", err)
 		return err
 	}
 	err = s.Run(ctx)
-	log.Info("paya service stopped", "err", err)
+	log.Info("pingo service stopped", "err", err)
 	return err
 }
 
@@ -121,7 +121,7 @@ func install() error {
 	if err := s.Start(); err != nil {
 		return fmt.Errorf("start service: %w", err)
 	}
-	fmt.Println("Paya service installed and started.")
+	fmt.Println("Pingo service installed and started.")
 	return nil
 }
 
@@ -181,10 +181,10 @@ func uninstall() error {
 	if err := s.Delete(); err != nil {
 		return fmt.Errorf("delete service: %w", err)
 	}
-	// Never leave the computer offline behind an uninstalled Paya.
+	// Never leave the computer offline behind an uninstalled Pingo.
 	if err := killswitch.Disable(); err != nil {
 		fmt.Println("warning: could not remove the kill switch filters:", err)
 	}
-	fmt.Println("Paya service removed.")
+	fmt.Println("Pingo service removed.")
 	return nil
 }

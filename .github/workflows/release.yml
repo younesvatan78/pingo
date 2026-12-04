@@ -5,7 +5,7 @@ name: Release
 # Code signing (SignPath Foundation) runs when the repository variable SIGNPATH_ORGANIZATION_ID
 # is set, together with the variables SIGNPATH_PROJECT_SLUG and SIGNPATH_POLICY_SLUG and the
 # secret SIGNPATH_API_TOKEN. SignPath needs two artifact configurations: "exes" (a zip with the
-# four .exe files at its root, each signed) and "installer" (a zip with PayaSetup-<version>.exe).
+# four .exe files at its root, each signed) and "installer" (a zip with PingoSetup-<version>.exe).
 # Each signing request waits for a maintainer's approval in SignPath. Without the variables,
 # the release is published unsigned.
 on:
@@ -47,10 +47,10 @@ jobs:
         with:
           name: unsigned-exes
           path: |
-            build/Paya.exe
-            build/paya-service.exe
-            build/paya-tray.exe
-            build/payactl.exe
+            build/Pingo.exe
+            build/pingo-service.exe
+            build/pingo-tray.exe
+            build/pingoctl.exe
       - name: Sign programs
         if: env.SIGN == 'true'
         uses: signpath/github-action-submit-signing-request@v3
@@ -65,7 +65,7 @@ jobs:
           output-artifact-directory: build
 
       - name: Installer
-        run: PAYA_SKIP_BUILD=1 scripts/package-windows.sh
+        run: PINGO_SKIP_BUILD=1 scripts/package-windows.sh
 
       # Round 2: sign the installer built from the signed programs.
       - name: Upload unsigned installer
@@ -74,7 +74,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-installer
-          path: build/PayaSetup-${{ env.VERSION }}.exe
+          path: build/PingoSetup-${{ env.VERSION }}.exe
       - name: Sign installer
         if: env.SIGN == 'true'
         uses: signpath/github-action-submit-signing-request@v3
@@ -91,11 +91,11 @@ jobs:
       - name: Checksums
         working-directory: build
         run: |
-          sha256sum "PayaSetup-$VERSION.exe" Paya.exe paya-service.exe paya-tray.exe payactl.exe > SHA256SUMS.txt
+          sha256sum "PingoSetup-$VERSION.exe" Pingo.exe pingo-service.exe pingo-tray.exe pingoctl.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Paya $VERSION" --generate-notes \
-            "build/PayaSetup-$VERSION.exe" build/SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --title "Pingo $VERSION" --generate-notes \
+            "build/PingoSetup-$VERSION.exe" build/SHA256SUMS.txt

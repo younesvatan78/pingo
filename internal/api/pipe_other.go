@@ -10,7 +10,7 @@ import (
 )
 
 // SocketPath is used instead of the named pipe on non-Windows systems (development/tests).
-var SocketPath = filepath.Join(os.TempDir(), "paya.sock")
+var SocketPath = filepath.Join(os.TempDir(), "pingo.sock")
 
 func Listen() (net.Listener, error) {
 	os.Remove(SocketPath)
