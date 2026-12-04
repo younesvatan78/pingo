@@ -67,5 +67,7 @@ It builds on [Xray-core](https://github.com/XTLS/Xray-core) (MPL-2.0),
 [sing-tun](https://github.com/SagerNet/sing-tun) (GPL-3.0) with
 [Wintun](https://www.wintun.net) (redistributed unmodified under its prebuilt-binaries license),
 [Wails](https://wails.io) (MIT), [fyne systray](https://github.com/fyne-io/systray) (Apache-2.0),
-the [Vazirmatn](https://github.com/rastikerdar/vazirmatn) font (OFL-1.1) and
+the [Vazirmatn](https://github.com/rastikerdar/vazirmatn) font (OFL-1.1), the Twemoji Country Flags font
+from [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill) (MIT, with
+[Twemoji](https://github.com/twitter/twemoji) art under CC-BY 4.0) and
 [Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules) (GPL-3.0, downloaded at run time).

@@ -37,7 +37,6 @@ require (
 	golang.org/x/text v0.42.0 // indirect
 )
 
-
 require (
 	golang.org/x/sys v0.49.0
 	paya v0.0.0

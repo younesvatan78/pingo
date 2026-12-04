@@ -5,78 +5,113 @@
 
   // Every visible string lives here so a Persian (RTL) table can be added later.
   const t = {
-    connect: 'Connect',
+    notConnected: 'Not connected',
     connecting: 'Connecting…',
     connected: 'Connected',
     disconnecting: 'Disconnecting…',
-    to: 'to',
-    via: 'via',
+    noServerYet: 'Add a server to connect',
+    blockedTitle: 'Internet blocked',
+    blockedText: 'The connection dropped. Paya keeps trying to reconnect, and nothing gets out until it does.',
+    unblock: 'Turn off and unblock',
+    noServiceTitle: 'Paya service isn’t running',
+    noServiceText: 'It normally starts within a minute. If it doesn’t, restart the computer or reinstall Paya.',
+    down: 'Download speed',
+    up: 'Upload speed',
+    downShort: 'Down',
+    upShort: 'Up',
+    ping: 'Ping',
+    time: 'Time',
+    totals: (d, u) => `${d} downloaded, ${u} uploaded`,
+    routeAll: 'All traffic',
+    routeIran: 'Iran direct',
+    routeAllHint: 'Everything goes through the VPN',
+    routeIranHint: 'Iranian sites and apps skip the VPN',
     servers: 'Servers',
     test: 'Test',
-    testing: 'Testing…',
+    testing: 'Testing',
+    testHint: 'Measure the ping of every server',
     add: 'Add',
-    adding: 'Adding…',
-    back: 'Back',
-    cancel: 'Cancel',
+    autoTitle: 'Pick the best server for me',
+    autoOn: 'Paya uses the server with the lowest ping, and switches if it stops working.',
+    autoOff: 'Off: you choose by tapping a server below.',
+    autoCard: 'Best server (lowest ping)',
+    findingTesting: 'Testing servers…',
+    inUse: 'In use',
+    autoTag: 'Auto',
+    autoTagHint: 'Picked automatically: the server with the lowest ping',
+    byHand: 'Added by hand',
+    failed: 'No reply',
+    untested: '',
     remove: 'Remove',
     removeConfirm: 'Remove?',
-    refresh: 'Update',
-    refreshing: 'Updating…',
-    byHand: 'Added by hand',
-    failed: 'failed',
-    empty: 'No servers yet. Add a subscription address or a share link to start.',
-    noService: 'Waiting for the Paya service to start… If this lasts more than a minute, restart the computer or reinstall Paya.',
-    addTitle: 'Add servers',
-    addHint: 'Paste a subscription address, or one or more links: vless, vmess, trojan, ss, hy2, wireguard or socks.',
-    paste: 'Paste from clipboard',
-    settings: 'Settings',
-    mux: 'Fewer connections',
-    muxHint: 'Shares one connection to the server for many apps (mux). Turn off if a server misbehaves.',
-    autoConnect: 'Connect when Windows starts',
-    autoConnectHint: 'Only if Paya was connected when the computer shut down.',
-    dns: 'DNS server',
-    dnsHint: 'A DNS-over-HTTPS address, sent through the tunnel. Leave empty for the default.',
-    dnsDefault: 'https://8.8.8.8/dns-query',
-    used: 'used',
-    of: 'of',
-    unlimited: 'Unlimited',
-    daysLeft: (d) => d === 1 ? '1 day left' : `${d} days left`,
-    expired: 'Expired',
-    updated: 'Updated',
-    about: (v) => `Paya ${v} · free and open source (GPL-3.0)`,
-    modeLabel: 'Route',
-    modeGlobal: 'All traffic',
-    modeBypass: 'Iran direct',
-    modeBypassHint: 'Iranian sites and apps skip the VPN.',
-    fastest: 'Fastest server',
-    fastestHint: 'Tests all servers when you connect',
-    autoSwitch: 'Switch when a server stops working',
-    autoSwitchHint: 'Moves to the fastest working server if this one fails for about 45 seconds.',
-    iranDns: 'DNS for Iranian sites',
-    iranDnsHint: 'Used in Iran direct mode. Leave empty for the defaults (217.218.155.155, 78.157.42.100).',
-    rules: 'Iran site list',
-    rulesNone: 'Not downloaded yet. It downloads the first time you use Iran direct.',
-    rulesAt: (d) => `Updated ${d}. It refreshes itself every few days.`,
-    rulesUpdate: 'Update now',
-    rulesUpdating: 'Updating…',
-    rulesDone: 'Iran site list updated',
-    killSwitch: 'Block the internet if Paya drops',
-    killSwitchHint: 'If the connection to the server is lost, nothing gets out until Paya reconnects. Turning Paya off lifts the block.',
-    blocking: 'Internet is blocked until Paya reconnects. It keeps trying.',
-    stopBlocking: 'Turn off and unblock',
-    logs: 'Logs',
-    logsEmpty: 'Nothing logged yet.',
-    copy: 'Copy',
+    removeServer: (n) => `Remove ${n}`,
+    update: 'Update now',
+    updating: 'Updating…',
+    copyAddress: 'Copy subscription address',
+    removeSub: 'Remove subscription',
+    removeSubConfirm: 'Click again to remove',
+    subMenu: (n) => `Options for ${n}`,
     copied: 'Copied',
+    quotaOf: (u, total) => `${u} of ${total} used`,
+    quotaUnlimited: (u) => `${u} used, no data limit`,
+    daysLeft: (d) => (d === 1 ? '1 day left' : `${d} days left`),
+    expiresToday: 'Expires today',
+    expired: 'Expired',
+    updateFailed: 'Last update failed',
+    emptyTitle: 'Add your first server',
+    emptyText: 'Paste a subscription address from your VPN provider, or a single server link.',
+    emptyAction: 'Add servers',
+    back: 'Back',
+    addTitle: 'Add servers',
+    addHint: 'Paste a subscription address, or one or more server links (vless, vmess, trojan, ss, hy2, wireguard or socks), one per line.',
+    paste: 'Paste',
+    adding: 'Adding…',
+    addSub: 'Subscription address',
+    addLinks: (n) => (n === 1 ? '1 server link' : `${n} server links`),
+    addUnknown: 'This doesn’t look like a subscription address or server link.',
+    settings: 'Settings',
+    secConnection: 'Connection',
+    secIran: 'Iran direct',
+    secAdvanced: 'Advanced',
+    secAbout: 'About',
+    killSwitch: 'Block the internet if Paya drops',
+    killSwitchHint: 'Nothing gets out until Paya reconnects. Turning Paya off lifts the block.',
+    autoSwitch: 'Leave my server if it stops working',
+    autoSwitchHint: 'For when you pick the server yourself. After about 45 seconds without a connection, Paya moves to the quickest working server.',
+    autoConnect: 'Reconnect when Windows starts',
+    autoConnectHint: 'Only if Paya was on when the computer shut down.',
+    mux: 'Fewer connections (mux)',
+    muxHint: 'Shares one connection to the server between apps. Turn it off if a server misbehaves.',
+    iranDns: 'DNS for Iranian sites',
+    iranDnsHint: 'Leave empty for the defaults: 217.218.155.155 and 78.157.42.100.',
+    rules: 'Iran site list',
+    rulesNone: 'Downloads the first time you use Iran direct.',
+    rulesAt: (d) => `Updated ${d}. Refreshes itself every few days.`,
+    rulesDone: 'Iran site list updated',
+    dns: 'DNS server',
+    dnsHint: 'A DNS-over-HTTPS address, sent through the VPN. Leave empty for the default.',
+    dnsDefault: 'https://8.8.8.8/dns-query',
+    saved: 'Saved',
+    logs: 'Logs',
+    logsHint: 'What the Paya service did recently',
+    logsEmpty: 'Nothing logged yet.',
+    refresh: 'Refresh',
+    copy: 'Copy',
+    version: (v) => `Paya ${v}`,
+    license: 'Free and open source under GPL-3.0',
+    dismiss: 'Dismiss',
   }
+
+  const protoNames = { vless: 'VLESS', vmess: 'VMess', trojan: 'Trojan', shadowsocks: 'Shadowsocks', hysteria2: 'Hysteria2', wireguard: 'WireGuard', socks: 'SOCKS' }
 
   let service = $state(true)
   let status = $state({ state: 'disconnected' })
   let data = $state({ servers: [], subscriptions: [], settings: {} })
-  let view = $state('home')
-  let busy = $state('')          // '', 'test', 'add', or 'refresh:<id>'
+  let view = $state(globalThis.__previewView || 'home')
+  let busy = $state('')          // '', 'test', 'add', 'rules' or 'refresh:<id>'
   let armed = $state('')         // id waiting for a second click to remove
-  let notice = $state(null)      // { text, kind: 'ok' | 'error' }
+  let menu = $state(globalThis.__previewMenu || '')  // subscription id whose menu is open
+  let toast = $state(null)       // { text, kind: 'ok' | 'error' }
   let now = $state(Date.now())
   let addText = $state('')
   let dnsText = $state('')
@@ -85,6 +120,10 @@
   let blocking = $state(false)    // the kill switch is holding traffic
   let logLines = $state([])
   let appVersion = $state('')
+  let rate = $state({ up: 0, down: 0 })
+  let lastSample = null
+  let toastTimer
+  let logBox = $state()
 
   const st = $derived(status.state)
   const on = $derived(st === 'connected')
@@ -93,16 +132,43 @@
   const servers = $derived(data.servers || [])
   const subs = $derived(data.subscriptions || [])
   const manual = $derived(servers.filter((s) => !s.subId))
+  const auto = $derived(selected === 'auto')
   const mode = $derived(data.settings?.mode === 'bypass-iran' ? 'bypass-iran' : 'global')
-  const activeName = $derived(status.profile || (selected === 'auto' ? t.fastest : servers.find((s) => s.id === selected)?.profile.name) || '')
-  const rulesDate = $derived(rules && new Date(rules).getUTCFullYear() > 2000 ? new Date(rules).toLocaleDateString() : '')
+  const selectedName = $derived(selected === 'auto' ? t.autoCard : servers.find((s) => s.id === selected)?.profile.name || '')
+  const rulesDate = $derived(rules && new Date(rules).getUTCFullYear() > 2000 ? new Date(rules).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
+  const card = $derived(!service ? 'nosvc' : blocking && !on ? 'blocked' : st)
+  const canToggle = $derived(service && st !== 'disconnecting' && (on || pending || blocking || servers.length > 0))
+
+  const addKind = $derived.by(() => {
+    const parts = addText.split(/\s+/).filter(Boolean)
+    if (!parts.length) return null
+    if (parts.length === 1 && /^https?:\/\//i.test(parts[0])) return { ok: true, text: t.addSub }
+    const n = parts.filter((p) => /^(vless|vmess|trojan|ss|hysteria2|hy2|wireguard|wg|socks|socks5):\/\//i.test(p)).length
+    return n ? { ok: true, text: t.addLinks(n) } : { ok: false, text: t.addUnknown }
+  })
 
   function apply(s) {
     if (!s) return
-    if (s.status) status = s.status
+    if (s.status) onStatus(s.status)
     if (s.data) data = s.data
     if ('rulesUpdatedAt' in s) rules = s.rulesUpdatedAt
     if ('blocking' in s) blocking = s.blocking
+  }
+
+  // Live speed from the once-a-second counters, smoothed so the numbers don't jitter.
+  function onStatus(s) {
+    const tNow = Date.now()
+    if (s.state === 'connected' && lastSample && lastSample.since === s.since) {
+      const dt = (tNow - lastSample.t) / 1000
+      if (dt > 0.4) {
+        const d = Math.max(0, (s.down - lastSample.down) / dt), u = Math.max(0, (s.up - lastSample.up) / dt)
+        rate = { down: rate.down * 0.4 + d * 0.6, up: rate.up * 0.4 + u * 0.6 }
+      }
+    } else if (s.state !== 'connected') {
+      rate = { up: 0, down: 0 }
+    }
+    lastSample = s.state === 'connected' ? { up: s.up, down: s.down, since: s.since, t: tNow } : null
+    status = s
   }
 
   async function load() {
@@ -111,20 +177,35 @@
 
   onMount(() => {
     load()
-    Paya.Version().then((v) => (appVersion = v))
+    Paya.Version().then((v) => (appVersion = v)).catch(() => {})
     const offs = [
       EventsOn('state', apply),
-      EventsOn('status', (s) => (status = s)),
+      EventsOn('status', onStatus),
       EventsOn('data', (d) => (data = d)),
       EventsOn('service', (up) => { service = up; if (up) load() }),
     ]
     const timer = setInterval(() => (now = Date.now()), 1000)
-    return () => { offs.forEach((off) => off()); clearInterval(timer) }
+    const closeMenu = (e) => { if (menu && !e.target.closest?.('.menu-wrap')) { menu = ''; armed = '' } }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      if (menu) { menu = ''; armed = '' } else if (armed) armed = ''
+      else if (view === 'logs') view = 'settings'
+      else if (view !== 'home') view = 'home'
+    }
+    window.addEventListener('pointerdown', closeMenu)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      offs.forEach((off) => off && off())
+      clearInterval(timer)
+      window.removeEventListener('pointerdown', closeMenu)
+      window.removeEventListener('keydown', onKey)
+    }
   })
 
   function say(text, kind = 'ok') {
-    notice = { text, kind }
-    setTimeout(() => { if (notice?.text === text) notice = null }, 5000)
+    toast = { text, kind }
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => (toast = null), kind === 'error' ? 9000 : 3000)
   }
 
   async function run(fn, key = '') {
@@ -142,13 +223,25 @@
   function choose(id) {
     armed = ''
     if (id === selected && (on || pending)) return
+    const sv = servers.find((x) => x.id === id)
+    if (on && sv && sv.profile.name === status.profile) { run(() => Paya.Select(id)); return }
     if (on) run(() => Paya.Connect(id))
     else run(() => Paya.Select(id))
+  }
+
+  // Turning automatic off keeps the server in use (or the quickest one), so nothing reconnects.
+  function setAuto(v) {
+    if (v) { run(() => Paya.Select('auto')); return }
+    const live = on && servers.find((x) => x.profile.name === status.profile)
+    const tested = servers.filter((x) => x.latencyMs > 0).sort((x, y) => x.latencyMs - y.latencyMs)
+    const pick = live || tested[0] || servers[0]
+    if (pick) run(() => Paya.Select(pick.id))
   }
 
   function remove(id) {
     if (armed !== id) { armed = id; return }
     armed = ''
+    menu = ''
     run(() => Paya.Delete(id))
   }
 
@@ -172,8 +265,14 @@
     view = 'settings'
   }
 
-  function saveIranDNS() {
-    if (iranDnsText.trim() !== (data.settings?.iranDns || []).join(', ')) run(() => Paya.SetIranDNS(iranDnsText))
+  async function saveIranDNS() {
+    if (iranDnsText.trim() === (data.settings?.iranDns || []).join(', ')) return
+    if (await run(async () => { await Paya.SetIranDNS(iranDnsText); return true })) say(t.saved)
+  }
+
+  async function saveDNS() {
+    if (dnsText.trim() === (data.settings?.doh || '')) return
+    if (await run(async () => { await Paya.SetDoH(dnsText.trim()); return true })) say(t.saved)
   }
 
   async function updateRules() {
@@ -183,20 +282,28 @@
   async function openLogs() {
     view = 'logs'
     logLines = (await run(() => Paya.Logs())) || []
+    requestAnimationFrame(() => logBox && (logBox.scrollTop = logBox.scrollHeight))
   }
 
-  function saveDNS() {
-    if (dnsText.trim() !== (data.settings?.doh || '')) run(() => Paya.SetDoH(dnsText.trim()))
+  function copy(text) {
+    ClipboardSetText(text)
+    say(t.copied)
   }
 
   // Formatting
 
   function bytes(n) {
-    if (!n) return '0 B'
+    if (!n || n < 1) return '0 B'
     const u = ['B', 'KB', 'MB', 'GB', 'TB']
     const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), u.length - 1)
     const v = n / 1024 ** i
     return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+  }
+
+  function speed(n) {
+    if (n < 1024) return { v: n < 1 ? '0' : String(Math.round(n)), u: 'B/s' }
+    const [v, u] = bytes(n).split(' ')
+    return { v, u: `${u}/s` }
   }
 
   function since(iso) {
@@ -207,7 +314,7 @@
   }
 
   function latency(sv) {
-    if (sv.latencyMs > 0) return { text: `${sv.latencyMs} ms`, kind: sv.latencyMs > 800 ? 'slow' : 'ok' }
+    if (sv.latencyMs > 0) return { text: `${sv.latencyMs} ms`, kind: sv.latencyMs > 800 ? 'slow' : '' }
     if (sv.latencyMs < 0) return { text: t.failed, kind: 'bad' }
     return { text: '', kind: '' }
   }
@@ -219,525 +326,898 @@
     const exp = i.expire && Date.parse(i.expire)
     const hasExp = exp && new Date(exp).getUTCFullYear() > 2000
     const days = hasExp ? Math.ceil((exp - now) / 86400000) : null
+    const frac = i.total ? used / i.total : 0
+    const expired = days !== null && days <= 0
     return {
-      used,
+      usage: i.total ? t.quotaOf(bytes(used), bytes(i.total)) : t.quotaUnlimited(bytes(used)),
+      left: days === null ? '' : expired ? t.expired : days === 1 && exp - now < 86400000 / 2 ? t.expiresToday : t.daysLeft(days),
+      pct: i.total ? Math.min(100, frac * 100) : 0,
       total: i.total || 0,
-      pct: i.total ? Math.min(100, (used / i.total) * 100) : 0,
-      days,
-      low: (i.total && used / i.total > 0.9) || (days !== null && days <= 3),
+      level: expired || frac >= 1 ? 'bad' : frac > 0.9 || (days !== null && days <= 3) ? 'low' : '',
     }
+  }
+
+  // "🇩🇪 Server One" → flag + "Server One", so names line up whether or not they carry a flag.
+  function splitFlag(name) {
+    const m = /^((?:\p{Regional_Indicator}{2})|🏴[\u{E0061}-\u{E007A}]+\u{E007F})\s*(.*)$/u.exec(name || '')
+    return m ? { flag: m[1], rest: m[2] || name } : { flag: '', rest: name || '' }
   }
 </script>
 
+{#snippet icon(name, size = 18)}
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="ic">
+    {#if name === 'settings'}
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
+    {:else if name === 'plus'}
+      <path d="M12 5v14M5 12h14"/>
+    {:else if name === 'gauge'}
+      <path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/><circle cx="12" cy="13.5" r="1" fill="currentColor"/>
+    {:else if name === 'refresh'}
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>
+    {:else if name === 'more'}
+      <circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+    {:else if name === 'check'}
+      <path d="M6 12.5l4 4 8-9"/>
+    {:else if name === 'x'}
+      <path d="M7 7l10 10M17 7L7 17"/>
+    {:else if name === 'back'}
+      <path d="M15 5l-7 7 7 7"/>
+    {:else if name === 'bolt'}
+      <path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>
+    {:else if name === 'down'}
+      <path d="M12 5v14M6 13l6 6 6-6"/>
+    {:else if name === 'up'}
+      <path d="M12 19V5M6 11l6-6 6 6"/>
+    {:else if name === 'globe'}
+      <circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5S9.6 5.8 12 3.5z"/>
+    {:else if name === 'split'}
+      <path d="M5 5v5a4 4 0 0 0 4 4h10M15 10l4 4-4 4"/><path d="M5 19v-3"/>
+    {:else if name === 'copy'}
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>
+    {:else if name === 'trash'}
+      <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>
+    {:else if name === 'paste'}
+      <rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9.5 5V3.5h5V5M9.5 11h5M9.5 15h5"/>
+    {:else if name === 'logs'}
+      <path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>
+    {:else if name === 'chev'}
+      <path d="M9 5l7 7-7 7"/>
+    {/if}
+  </svg>
+{/snippet}
+
+{#snippet name(text)}
+  {@const n = splitFlag(text)}
+  {#if n.flag}<span class="flag" aria-hidden="true">{n.flag}</span>{/if}<span class="nm">{n.rest}</span>
+{/snippet}
+
 {#snippet row(sv)}
   {@const lat = latency(sv)}
-  <li class="server" class:selected={sv.id === selected} class:live={on && sv.profile.name === status.profile}>
-    <button class="pick" onclick={() => choose(sv.id)} aria-pressed={sv.id === selected}>
-      <span class="mark" aria-hidden="true"></span>
-      <span class="name">{sv.profile.name}</span>
-      <span class="proto">{sv.profile.protocol}</span>
-      <span class="lat {lat.kind}">{lat.text}</span>
+  {@const isSel = sv.id === selected}
+  {@const isLive = on && sv.profile.name === status.profile}
+  {@const n = splitFlag(sv.profile.name)}
+  <li class="server" class:selected={isSel} class:live={isLive} class:auto>
+    <button class="pick" onclick={() => choose(sv.id)} aria-pressed={isSel}>
+      {#if !auto}<span class="radio" aria-hidden="true">{#if isSel || isLive}{@render icon('check', 13)}{/if}</span>{/if}
+      {#if n.flag}<span class="flag" aria-hidden="true">{n.flag}</span>{/if}
+      <span class="label">
+        <span class="title"><span class="nm">{n.rest}</span></span>
+        <span class="meta">{protoNames[sv.profile.protocol] || sv.profile.protocol}</span>
+      </span>
+      {#if isLive && auto}<span class="inuse">{t.inUse}</span>{/if}
+      {#if busy === 'test'}
+        <span class="lat"><span class="dots" aria-hidden="true"></span></span>
+      {:else if lat.text}
+        <span class="lat {lat.kind}">{lat.text}</span>
+      {/if}
     </button>
     <button class="rm" class:armed={armed === sv.id} onclick={() => remove(sv.id)}
-      onblur={() => armed === sv.id && (armed = '')}>
-      {armed === sv.id ? t.removeConfirm : t.remove}
+      onblur={() => armed === sv.id && (armed = '')} aria-label={t.removeServer(sv.profile.name)} title={t.remove}>
+      {#if armed === sv.id}{t.removeConfirm}{:else}{@render icon('x', 15)}{/if}
     </button>
   </li>
 {/snippet}
 
-<main class:on>
+{#snippet toggleRow(label, hint, checked, onchange)}
+  <label class="setting">
+    <span class="label"><span class="title">{label}</span><span class="hint">{hint}</span></span>
+    <input type="checkbox" class="sw" {checked} onchange={(e) => onchange(e.currentTarget.checked)} />
+  </label>
+{/snippet}
+
+<main>
   {#if view === 'home'}
-    <header>
-      <h1>Paya</h1>
-      <button class="icon" onclick={openSettings} aria-label={t.settings} title={t.settings}>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-      </button>
+    <header class="top">
+      <span class="brand"><span class="logo" aria-hidden="true"></span>Paya</span>
+      <button class="iconbtn" onclick={openSettings} aria-label={t.settings} title={t.settings}>{@render icon('settings', 20)}</button>
     </header>
 
-    {#if !service}
-      <p class="banner error">{t.noService}</p>
-    {/if}
+    <!-- The status card: the one bold thing in the window. -->
+    <section class="card {card}" aria-live="polite">
+      <div class="headline">
+        <div class="what">
+          <h1>
+            {#if card === 'nosvc'}{t.noServiceTitle}
+            {:else if card === 'blocked'}{t.blockedTitle}
+            {:else if st === 'connected'}{t.connected}
+            {:else if st === 'connecting'}{t.connecting}
+            {:else if st === 'disconnecting'}{t.disconnecting}
+            {:else}{t.notConnected}{/if}
+          </h1>
+          <p class="sub">
+            {#if card === 'nosvc'}{t.noServiceText}
+            {:else if card === 'blocked'}{t.blockedText}
+            {:else if on}{@render name(status.profile)}{#if selected === 'auto'}<span class="tag" title={t.autoTagHint}>{t.autoTag}</span>{/if}
+            {:else if st === 'connecting'}{#if auto && !status.profile}{t.findingTesting}{:else}{@render name(status.profile || selectedName)}{/if}
+            {:else if status.error}<span class="err" title={status.error}>{status.error}</span>
+            {:else if selectedName}{@render name(selectedName)}
+            {:else if !servers.length}{t.noServerYet}{/if}
+          </p>
+        </div>
+        <button class="power" class:is-on={on || st === 'connecting' || card === 'blocked'} onclick={toggle} disabled={!canToggle}
+          role="switch" aria-checked={on} aria-label={on ? t.connected : t.notConnected}>
+          <span class="knob"></span>
+        </button>
+      </div>
 
-    <button class="switch {st}" onclick={toggle} disabled={!service || st === 'disconnecting' || (!servers.length && !on)}
-      role="switch" aria-checked={on}>
-      <span class="knob" aria-hidden="true"></span>
-      <span class="label">{t[st] ?? t.connect}</span>
-    </button>
-
-    <div class="mode" role="radiogroup" aria-label={t.modeLabel}>
-      <button role="radio" aria-checked={mode === 'global'} class:active={mode === 'global'}
-        onclick={() => mode !== 'global' && run(() => Paya.SetMode('global'))}>{t.modeGlobal}</button>
-      <button role="radio" aria-checked={mode === 'bypass-iran'} class:active={mode === 'bypass-iran'}
-        onclick={() => mode !== 'bypass-iran' && run(() => Paya.SetMode('bypass-iran'))}
-        title={t.modeBypassHint}>{t.modeBypass}</button>
-    </div>
-
-    <section class="status" aria-live="polite">
       {#if on}
-        <p class="where">{t.connected} {t.to} <strong>{status.profile}</strong></p>
-        <dl>
-          <div><dt>Time</dt><dd>{since(status.since)}</dd></div>
-          <div><dt>Ping</dt><dd>{Math.round((status.latency || 0) / 1e6)} ms</dd></div>
-          <div><dt>Down</dt><dd>{bytes(status.down)}</dd></div>
-          <div><dt>Up</dt><dd>{bytes(status.up)}</dd></div>
+        {@const d = speed(rate.down)}
+        {@const u = speed(rate.up)}
+        <dl class="stats" title={t.totals(bytes(status.down), bytes(status.up))}>
+          <div><dt title={t.down}>{@render icon('down', 13)}{t.downShort}</dt><dd>{d.v}<small>{d.u}</small></dd></div>
+          <div><dt title={t.up}>{@render icon('up', 13)}{t.upShort}</dt><dd>{u.v}<small>{u.u}</small></dd></div>
+          <div><dt>{t.ping}</dt><dd>{Math.round((status.latency || 0) / 1e6)}<small>ms</small></dd></div>
+          <div><dt>{t.time}</dt><dd>{since(status.since)}</dd></div>
         </dl>
-        <p class="fine">{status.serverIp}{status.ipv6 ? ' · IPv4 + IPv6' : ' · IPv4'} · {t.via} {status.interface}</p>
-      {:else if st === 'connecting'}
-        <p class="where">{activeName}</p>
-      {:else if status.error}
-        <p class="where error">{status.error}</p>
-      {:else if activeName}
-        <p class="where muted">{activeName}</p>
+      {:else if card === 'blocked'}
+        <button class="unblock" onclick={() => run(() => Paya.Disconnect())}>{t.unblock}</button>
       {/if}
+      {#if st === 'connecting'}<span class="progress" aria-hidden="true"></span>{/if}
     </section>
 
-    {#if blocking && !on}
-      <div class="banner warn" role="alert">
-        <p>{t.blocking}</p>
-        <button class="link small" onclick={() => run(() => Paya.Disconnect())}>{t.stopBlocking}</button>
-      </div>
+    {#if service}
+    <div class="route" role="radiogroup" aria-label="Route">
+      <button role="radio" aria-checked={mode === 'global'} class:active={mode === 'global'} title={t.routeAllHint}
+        onclick={() => mode !== 'global' && run(() => Paya.SetMode('global'))}>{@render icon('globe', 16)}{t.routeAll}</button>
+      <button role="radio" aria-checked={mode === 'bypass-iran'} class:active={mode === 'bypass-iran'} title={t.routeIranHint}
+        onclick={() => mode !== 'bypass-iran' && run(() => Paya.SetMode('bypass-iran'))}>{@render icon('split', 16)}{t.routeIran}</button>
+    </div>
     {/if}
 
-    {#if notice}
-      <p class="banner {notice.kind}" role="status">{notice.text}</p>
-    {/if}
-
-    <section class="list">
-      <div class="bar">
+    {#if servers.length}
+      <div class="section-head">
         <h2>{t.servers}</h2>
-        <button class="link" onclick={() => run(() => Paya.TestAll(), 'test')} disabled={!servers.length || busy === 'test'}>
-          {busy === 'test' ? t.testing : t.test}
+        <button class="chip" onclick={() => run(() => Paya.TestAll(), 'test')} disabled={busy === 'test'} title={t.testHint}>
+          {@render icon('gauge', 16)}{busy === 'test' ? t.testing : t.test}
         </button>
-        <button class="link" onclick={openAdd}>{t.add}</button>
+        <button class="chip strong" onclick={openAdd}>{@render icon('plus', 16)}{t.add}</button>
       </div>
 
       <div class="scroll">
-        {#if !servers.length && service}
-          <p class="empty">{t.empty}</p>
-        {/if}
-
         {#if servers.length > 1}
-          <ul class="auto">
-            <li class="server" class:selected={selected === 'auto'}>
-              <button class="pick" onclick={() => choose('auto')} aria-pressed={selected === 'auto'}>
-                <span class="mark" aria-hidden="true"></span>
-                <span class="name">{t.fastest}</span>
-                <span class="proto">{t.fastestHint}</span>
-              </button>
-            </li>
-          </ul>
+          <label class="group setting autobox">
+            <span class="label">
+              <span class="title">{t.autoTitle}</span>
+              <span class="hint">{auto ? t.autoOn : t.autoOff}</span>
+            </span>
+            <input type="checkbox" class="sw" checked={auto} onchange={(e) => setAuto(e.currentTarget.checked)} />
+          </label>
         {/if}
 
         {#each subs as sub (sub.id)}
           {@const q = quota(sub)}
-          <div class="group">
-            <div class="ghead">
-              <h3>{sub.name}</h3>
-              <button class="link small" onclick={() => run(() => Paya.Refresh(sub.id), 'refresh:' + sub.id)}
-                disabled={busy === 'refresh:' + sub.id}>
-                {busy === 'refresh:' + sub.id ? t.refreshing : t.refresh}
-              </button>
-              <button class="link small quiet" class:armed={armed === sub.id} onclick={() => remove(sub.id)}
-                onblur={() => armed === sub.id && (armed = '')}>
-                {armed === sub.id ? t.removeConfirm : t.remove}
-              </button>
-            </div>
-            {#if q}
-              <div class="quota" class:low={q.low}>
-                {#if q.total}
-                  <div class="meter"><span style="width:{q.pct}%"></span></div>
+          {@const list = servers.filter((s) => s.subId === sub.id)}
+          <section class="group-wrap">
+            <div class="group-head">
+              <div class="label">
+                <h3 title={sub.name}>{sub.name}</h3>
+                {#if sub.lastError}
+                  <p class="meta bad" title={sub.lastError}>{t.updateFailed}</p>
+                {:else if q}
+                  <p class="meta {q.level}">{q.usage}{#if q.left}<span class="sep" aria-hidden="true"></span>{q.left}{/if}</p>
                 {/if}
-                <p class="fine">
-                  {#if q.total}{bytes(q.used)} {t.of} {bytes(q.total)}{:else}{bytes(q.used)} {t.used} · {t.unlimited}{/if}
-                  {#if q.days !== null} · {q.days > 0 ? t.daysLeft(q.days) : t.expired}{/if}
-                </p>
+              </div>
+              <button class="iconbtn sm" class:spin={busy === 'refresh:' + sub.id} disabled={busy === 'refresh:' + sub.id}
+                onclick={() => run(() => Paya.Refresh(sub.id), 'refresh:' + sub.id)} aria-label={t.update} title={t.update}>
+                {@render icon('refresh', 17)}
+              </button>
+              <div class="menu-wrap">
+                <button class="iconbtn sm" onclick={() => { menu = menu === sub.id ? '' : sub.id; armed = '' }}
+                  aria-label={t.subMenu(sub.name)} aria-expanded={menu === sub.id} aria-haspopup="menu">{@render icon('more', 18)}</button>
+                {#if menu === sub.id}
+                  <div class="menu" role="menu">
+                    <button role="menuitem" onclick={() => { copy(sub.url); menu = '' }}>{@render icon('copy', 16)}{t.copyAddress}</button>
+                    <button role="menuitem" class="danger" class:armed={armed === sub.id} onclick={() => remove(sub.id)}>
+                      {@render icon('trash', 16)}{armed === sub.id ? t.removeSubConfirm : t.removeSub}
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            </div>
+            {#if q && q.total}
+              <div class="meter {q.level}" role="meter" aria-valuenow={Math.round(q.pct)} aria-valuemin="0" aria-valuemax="100" aria-label={q.usage}>
+                <span style="inline-size:{q.pct}%"></span>
               </div>
             {/if}
-            {#if sub.lastError}
-              <p class="fine error">{sub.lastError}</p>
+            {#if list.length}
+              <ul class="group">
+                {#each list as sv (sv.id)}{@render row(sv)}{/each}
+              </ul>
             {/if}
-            <ul>
-              {#each servers.filter((s) => s.subId === sub.id) as sv (sv.id)}
-                {@render row(sv)}
-              {/each}
-            </ul>
-          </div>
+          </section>
         {/each}
 
         {#if manual.length}
-          <div class="group">
-            <div class="ghead"><h3>{t.byHand}</h3></div>
-            <ul>
-              {#each manual as sv (sv.id)}
-                {@render row(sv)}
-              {/each}
+          <section class="group-wrap">
+            <div class="group-head"><div class="label"><h3>{t.byHand}</h3></div></div>
+            <ul class="group">
+              {#each manual as sv (sv.id)}{@render row(sv)}{/each}
             </ul>
-          </div>
+          </section>
         {/if}
       </div>
-    </section>
+    {:else if service}
+      <div class="empty">
+        <h2>{t.emptyTitle}</h2>
+        <p>{t.emptyText}</p>
+        <button class="primary" onclick={openAdd}>{@render icon('plus', 18)}{t.emptyAction}</button>
+      </div>
+    {/if}
 
   {:else if view === 'add'}
-    <header>
-      <button class="link" onclick={() => (view = 'home')}>{t.back}</button>
-      <h1 class="sub">{t.addTitle}</h1>
+    <header class="top">
+      <button class="iconbtn" onclick={() => (view = 'home')} aria-label={t.back} title={t.back}>{@render icon('back', 20)}</button>
+      <h1 class="page">{t.addTitle}</h1>
     </header>
-    <section class="form">
-      <p class="hint">{t.addHint}</p>
-      <!-- svelte-ignore a11y_autofocus -->
-      <textarea bind:value={addText} rows="8" spellcheck="false" autofocus
-        placeholder="https://… or vless://…"></textarea>
-      {#if notice?.kind === 'error'}
-        <p class="banner error">{notice.text}</p>
-      {/if}
-      <div class="actions">
-        <button class="link" onclick={async () => (addText = (await ClipboardGetText()) ?? '')}>{t.paste}</button>
-        <button class="primary" onclick={submitAdd} disabled={!addText.trim() || busy === 'add'}>
-          {busy === 'add' ? t.adding : t.add}
-        </button>
+    <section class="page-body">
+      <p class="lead">{t.addHint}</p>
+      <div class="input-box">
+        <!-- svelte-ignore a11y_autofocus -->
+        <textarea bind:value={addText} rows="7" spellcheck="false" autofocus aria-label={t.addTitle}
+          placeholder="https://…   or   vless://…"
+          onkeydown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && addText.trim() && submitAdd()}></textarea>
+        <button class="chip inbox" onclick={async () => (addText = ((await ClipboardGetText()) ?? '').trim())}>{@render icon('paste', 15)}{t.paste}</button>
       </div>
+      {#if addKind}
+        <p class="detect" class:bad={!addKind.ok}>{#if addKind.ok}{@render icon('check', 15)}{/if}{addKind.text}</p>
+      {/if}
+      <button class="primary wide" onclick={submitAdd} disabled={!addText.trim() || busy === 'add'}>
+        {busy === 'add' ? t.adding : t.add}
+      </button>
     </section>
 
   {:else if view === 'settings'}
-    <header>
-      <button class="link" onclick={() => (view = 'home')}>{t.back}</button>
-      <h1 class="sub">{t.settings}</h1>
+    <header class="top">
+      <button class="iconbtn" onclick={() => (view = 'home')} aria-label={t.back} title={t.back}>{@render icon('back', 20)}</button>
+      <h1 class="page">{t.settings}</h1>
     </header>
-    <section class="form">
-      <label class="toggle">
-        <span><strong>{t.mux}</strong><small>{t.muxHint}</small></span>
-        <input type="checkbox" checked={data.settings?.mux} onchange={(e) => run(() => Paya.SetMux(e.currentTarget.checked))} />
-      </label>
-      <label class="toggle">
-        <span><strong>{t.autoConnect}</strong><small>{t.autoConnectHint}</small></span>
-        <input type="checkbox" checked={data.settings?.autoConnect} onchange={(e) => run(() => Paya.SetAutoConnect(e.currentTarget.checked))} />
-      </label>
-      <label class="toggle">
-        <span><strong>{t.killSwitch}</strong><small>{t.killSwitchHint}</small></span>
-        <input type="checkbox" checked={data.settings?.killSwitch} onchange={(e) => run(() => Paya.SetKillSwitch(e.currentTarget.checked))} />
-      </label>
-      <label class="toggle">
-        <span><strong>{t.autoSwitch}</strong><small>{t.autoSwitchHint}</small></span>
-        <input type="checkbox" checked={data.settings?.autoSwitch} onchange={(e) => run(() => Paya.SetAutoSwitch(e.currentTarget.checked))} />
-      </label>
-      <label class="field">
-        <strong>{t.iranDns}</strong>
-        <small>{t.iranDnsHint}</small>
-        <input type="text" bind:value={iranDnsText} placeholder="217.218.155.155, 78.157.42.100" spellcheck="false"
-          onblur={saveIranDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-      </label>
-      <div class="field">
-        <strong>{t.rules}</strong>
-        <small>{rulesDate ? t.rulesAt(rulesDate) : t.rulesNone}</small>
-        <button class="link small start" onclick={updateRules} disabled={busy === 'rules'}>
-          {busy === 'rules' ? t.rulesUpdating : t.rulesUpdate}
-        </button>
+    <section class="page-body scroll">
+      <h2 class="sec">{t.secConnection}</h2>
+      <div class="group">
+        {@render toggleRow(t.killSwitch, t.killSwitchHint, data.settings?.killSwitch, (v) => run(() => Paya.SetKillSwitch(v)))}
+        {@render toggleRow(t.autoSwitch, t.autoSwitchHint, data.settings?.autoSwitch, (v) => run(() => Paya.SetAutoSwitch(v)))}
+        {@render toggleRow(t.autoConnect, t.autoConnectHint, data.settings?.autoConnect, (v) => run(() => Paya.SetAutoConnect(v)))}
+        {@render toggleRow(t.mux, t.muxHint, data.settings?.mux, (v) => run(() => Paya.SetMux(v)))}
       </div>
-      <label class="field">
-        <strong>{t.dns}</strong>
-        <small>{t.dnsHint}</small>
-        <input type="text" bind:value={dnsText} placeholder={t.dnsDefault} spellcheck="false"
-          onblur={saveDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-      </label>
-      {#if notice?.kind === 'error'}
-        <p class="banner error">{notice.text}</p>
-      {/if}
-      <div class="foot">
-        <button class="link small" onclick={openLogs}>{t.logs}</button>
-        <p class="fine">{t.about(appVersion)}</p>
+
+      <h2 class="sec">{t.secIran}</h2>
+      <div class="group">
+        <label class="setting col">
+          <span class="label"><span class="title">{t.iranDns}</span><span class="hint">{t.iranDnsHint}</span></span>
+          <input type="text" bind:value={iranDnsText} placeholder="217.218.155.155, 78.157.42.100" spellcheck="false"
+            onblur={saveIranDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        </label>
+        <div class="setting">
+          <span class="label"><span class="title">{t.rules}</span><span class="hint">{rulesDate ? t.rulesAt(rulesDate) : t.rulesNone}</span></span>
+          <button class="chip" onclick={updateRules} disabled={busy === 'rules'} class:spin={busy === 'rules'}>
+            {@render icon('refresh', 15)}{busy === 'rules' ? t.updating : t.update}
+          </button>
+        </div>
+      </div>
+
+      <h2 class="sec">{t.secAdvanced}</h2>
+      <div class="group">
+        <label class="setting col">
+          <span class="label"><span class="title">{t.dns}</span><span class="hint">{t.dnsHint}</span></span>
+          <input type="text" bind:value={dnsText} placeholder={t.dnsDefault} spellcheck="false"
+            onblur={saveDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        </label>
+      </div>
+
+      <h2 class="sec">{t.secAbout}</h2>
+      <div class="group">
+        <button class="setting link-row" onclick={openLogs}>
+          <span class="label"><span class="title">{t.logs}</span><span class="hint">{t.logsHint}</span></span>
+          {@render icon('chev', 18)}
+        </button>
+        <div class="setting">
+          <span class="label"><span class="title">{t.version(appVersion)}</span><span class="hint">{t.license}</span></span>
+        </div>
       </div>
     </section>
 
   {:else}
-    <header>
-      <button class="link" onclick={() => (view = 'settings')}>{t.back}</button>
-      <h1 class="sub">{t.logs}</h1>
-      <button class="link small" onclick={openLogs}>{t.refresh}</button>
-      <button class="link small" onclick={() => { ClipboardSetText(logLines.join('\n')); say(t.copied) }}>{t.copy}</button>
+    <header class="top">
+      <button class="iconbtn" onclick={() => (view = 'settings')} aria-label={t.back} title={t.back}>{@render icon('back', 20)}</button>
+      <h1 class="page">{t.logs}</h1>
+      <button class="iconbtn" onclick={openLogs} aria-label={t.refresh} title={t.refresh}>{@render icon('refresh', 18)}</button>
+      <button class="iconbtn" onclick={() => copy(logLines.join('\n'))} aria-label={t.copy} title={t.copy}>{@render icon('copy', 18)}</button>
     </header>
-    <div class="logs">
-      {#if !logLines.length}<p class="fine">{t.logsEmpty}</p>{/if}
-      {#each logLines as line, i (i)}<p>{line}</p>{/each}
+    <div class="logs" bind:this={logBox}>
+      {#if !logLines.length}<p class="none">{t.logsEmpty}</p>{/if}
+      {#each logLines as line, i (i)}
+        <p class:warn={/\bWARN\b/.test(line)} class:bad={/\bERROR\b/.test(line)}>{line}</p>
+      {/each}
+    </div>
+  {/if}
+
+  {#if toast}
+    <div class="toast {toast.kind}" role={toast.kind === 'error' ? 'alert' : 'status'}>
+      <span>{toast.text}</span>
+      <button class="iconbtn sm" onclick={() => (toast = null)} aria-label={t.dismiss}>{@render icon('x', 15)}</button>
     </div>
   {/if}
 </main>
 
 <style>
   main {
+    position: relative;
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 18px 20px 0;
+    padding: 10px 16px 0;
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 36px;
-    margin-bottom: 14px;
-  }
-  h1 {
-    margin: 0;
-    flex: 1;
-    font-size: 22px;
-    font-weight: 750;
-    letter-spacing: -0.01em;
-  }
-  h1.sub { font-size: 17px; font-weight: 650; }
-  .icon {
-    color: var(--ink-2);
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-  }
-  .icon:hover { background: var(--surface); color: var(--ink); }
+  .ic { flex: none; display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  /* The switch: the one bold element on the page. */
-  .switch {
-    position: relative;
-    width: 100%;
-    height: 76px;
-    border-radius: 38px;
-    background: var(--track);
+  /* Header */
+  .top {
     display: flex;
     align-items: center;
-    padding: 0 28px 0 92px;
-    transition: background 0.35s ease;
+    gap: 6px;
+    min-height: 44px;
+    margin-bottom: 8px;
     flex: none;
   }
-  .switch:disabled { cursor: default; opacity: 0.55; }
-  .switch .knob {
+  .brand {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    padding-inline-start: 2px;
+  }
+  .logo {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--firouzeh);
+    background-image: radial-gradient(circle, #fff 0 2.6px, transparent 3px), radial-gradient(circle, transparent 0 4.6px, #fff 5px 6.6px, transparent 7px);
+  }
+  h1.page { flex: 1; margin: 0; font-size: 17px; font-weight: 650; }
+  .iconbtn {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--ink-2);
+    transition: background 0.15s, color 0.15s;
+  }
+  .iconbtn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+  .iconbtn.sm { width: 32px; height: 32px; border-radius: 8px; }
+  .iconbtn:disabled { opacity: 0.6; }
+
+  /* Status card */
+  .card {
+    position: relative;
+    flex: none;
+    background: var(--surface);
+    border-radius: 18px;
+    padding: 18px 18px 18px 20px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: background 0.4s ease, color 0.4s ease;
+  }
+  .headline { display: flex; align-items: center; gap: 16px; }
+  .what { flex: 1; min-width: 0; }
+  .card h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+  .card .sub {
+    margin: 4px 0 0;
+    min-height: 20px;
+    font-size: 14px;
+    color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .card .sub .err {
+    color: var(--pomegranate);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card.connected, .card.disconnecting { background: var(--on-card); color: var(--on-card-ink); }
+  .card.connected .sub, .card.disconnecting .sub { color: var(--on-card-ink-2); }
+  .card.blocked { background: var(--saffron-soft); box-shadow: inset 0 0 0 1px var(--saffron-line); }
+  .card.blocked .sub, .card.nosvc .sub { display: block; }
+  .card.nosvc { box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* The power switch */
+  .power {
+    position: relative;
+    flex: none;
+    width: 64px;
+    height: 36px;
+    border-radius: 18px;
+    background: var(--track);
+    transition: background 0.3s ease;
+  }
+  .power .knob {
     position: absolute;
-    left: 8px;
-    top: 8px;
-    width: 60px;
-    height: 60px;
+    inset-block-start: 3px;
+    inset-inline-start: 3px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     background: var(--knob);
-    box-shadow: 0 1px 3px rgb(20 40 40 / 0.18);
-    transition: left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+    transition: inset-inline-start 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
   }
-  .switch .label {
-    font-size: 19px;
-    font-weight: 650;
-    color: var(--ink-2);
-    transition: color 0.35s ease;
-  }
-  .switch.connecting { background: var(--firouzeh-soft); }
-  .switch.connecting .knob { left: calc(50% - 30px); animation: breathe 1.4s ease-in-out infinite; }
-  .switch.connecting .label { opacity: 0; }
-  .switch.connected,
-  .switch.disconnecting { background: var(--firouzeh); padding: 0 92px 0 28px; }
-  .switch.connected .knob,
-  .switch.disconnecting .knob { left: calc(100% - 68px); }
-  .switch.connected .label,
-  .switch.disconnecting .label { color: #fff; }
-  .switch.disconnecting { opacity: 0.7; }
-  @keyframes breathe { 50% { transform: scale(0.86); } }
+  .power.is-on { background: var(--on-track); }
+  .power.is-on .knob { inset-inline-start: 31px; }
+  .card.connecting .power { animation: wait 1.1s ease-in-out infinite alternate; }
+  @keyframes wait { to { opacity: 0.55; } }
+  .card.blocked .power.is-on { background: var(--saffron); }
+  .power:disabled { opacity: 0.45; }
+  .card.connected .power:focus-visible { outline-color: var(--on-card-ink); }
 
-  .status { min-height: 30px; margin: 14px 2px 4px; }
-  .where { margin: 0; font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
-  .where strong { font-weight: 650; }
-  .muted { color: var(--ink-2); }
-  dl {
+  .stats {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-    margin: 12px 0 6px;
+    grid-template-columns: 1fr 1fr 0.8fr 1fr;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid rgb(255 255 255 / 0.18);
   }
-  dl div { display: flex; flex-direction: column; }
-  dt { font-size: 12px; color: var(--ink-3); }
-  dd { margin: 0; font-size: 15px; font-weight: 600; }
+  .stats div { min-width: 0; }
+  .stats dt {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 16px;
+    font-size: 12px;
+    color: var(--on-card-ink-2);
+  }
+  .stats dd { margin: 2px 0 0; font-size: 16px; font-weight: 650; white-space: nowrap; }
+  .stats small { font-size: 11.5px; font-weight: 500; margin-inline-start: 3px; color: var(--on-card-ink-2); }
 
-  .fine { margin: 0; font-size: 12px; color: var(--ink-3); }
-  .error { color: var(--pomegranate); }
-
-  .banner {
-    margin: 8px 0;
-    padding: 9px 12px;
+  .unblock {
+    margin-top: 12px;
+    padding: 8px 14px;
     border-radius: 10px;
-    font-size: 13px;
+    font-weight: 600;
     background: var(--surface);
-    border-left: 3px solid var(--lapis);
+    box-shadow: inset 0 0 0 1px var(--saffron-line);
   }
-  .banner.error { border-left-color: var(--pomegranate); color: var(--ink); }
-  .banner.warn { border-left-color: var(--saffron); }
-  .banner.warn p { margin: 0 0 4px; }
+  .unblock:hover { background: var(--hover); }
 
-  /* Servers */
-  .list {
+  .progress {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--firouzeh), transparent) no-repeat;
+    background-size: 40% 100%;
+    animation: slide 1.3s ease-in-out infinite;
+  }
+  @keyframes slide { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+
+  /* Route */
+  .route {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 12px;
+    padding: 4px;
+    border-radius: 13px;
+    background: var(--track);
+  }
+  .route button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 0;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    transition: background 0.15s, color 0.15s;
+  }
+  .route button:hover:not(.active) { color: var(--ink); }
+  .route button.active { background: var(--seg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
+
+  /* Server list */
+  .section-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 16px 0 8px;
+    padding-inline-start: 4px;
+  }
+  .section-head h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 700; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-2);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    transition: background 0.15s, color 0.15s;
+  }
+  .chip:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+  .chip.strong { color: var(--lapis); background: var(--lapis-soft); box-shadow: none; }
+  .chip.strong:hover { color: var(--lapis); filter: brightness(0.97); }
+  .chip:disabled { opacity: 0.75; }
+
+  .scroll {
     flex: 1;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
-    margin-top: 10px;
+    overflow-y: auto;
+    margin-inline: -16px;
+    padding: 2px 6px 20px 16px;
+    scrollbar-gutter: stable;
   }
-  .bar {
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    padding: 0 2px 8px;
-    border-bottom: 1px solid var(--line);
+
+  .group {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
   }
-  h2 { margin: 0; flex: 1; font-size: 15px; font-weight: 650; }
-  .link { color: var(--lapis); font-weight: 550; }
-  .link:disabled { color: var(--ink-3); cursor: default; }
-  .link.small { font-size: 12px; }
-  .link.quiet { color: var(--ink-3); }
-  .link.armed, .rm.armed { color: var(--pomegranate); }
+  .group-wrap { margin-top: 18px; }
+  .group-wrap:first-child { margin-top: 0; }
+  ul.group + .group-wrap { margin-top: 18px; }
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 0 6px 4px;
+  }
+  .group-head .label { flex: 1; min-width: 0; }
+  .group-head h3 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .meta { margin: 0; font-size: 12.5px; color: var(--ink-3); }
+  .meta.low { color: var(--saffron); }
+  .meta.bad { color: var(--pomegranate); }
+  .sep { display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0.6; margin: 0 7px; vertical-align: middle; }
 
-  .scroll { flex: 1; overflow-y: auto; padding-bottom: 20px; margin: 0 -8px; padding-inline: 8px; }
-  .empty { color: var(--ink-2); margin: 18px 2px; }
+  .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 0 4px 8px; }
+  .meter span { display: block; height: 100%; border-radius: 2px; background: var(--ink-3); }
+  .meter.low span { background: var(--saffron); }
+  .meter.bad span { background: var(--pomegranate); }
 
-  .group { margin-top: 14px; }
-  .ghead { display: flex; align-items: baseline; gap: 12px; padding: 0 2px; }
-  h3 { margin: 0; flex: 1; font-size: 13px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  .quota { margin: 6px 2px 4px; }
-  .meter { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; margin-bottom: 4px; }
-  .meter span { display: block; height: 100%; background: var(--ink-3); }
-  .quota.low .meter span { background: var(--saffron); }
-  .quota.low .fine { color: var(--saffron); }
-
-  ul { list-style: none; margin: 6px 0 0; padding: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
-  .server { display: flex; align-items: center; border-top: 1px solid var(--line); }
-  .server:first-child { border-top: 0; }
+  .server { position: relative; display: flex; align-items: center; }
+  .server + .server::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 48px 0;
+    border-top: 1px solid var(--line);
+  }
   .pick {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 11px 6px 11px 12px;
-    text-align: left;
+    gap: 12px;
+    padding: 8px 14px;
+    min-height: 50px;
+    transition: background 0.12s;
   }
-  .pick:hover { background: color-mix(in srgb, var(--bg) 50%, transparent); }
-  .mark {
+  .pick:hover { background: var(--hover); }
+  .pick:focus-visible { outline-offset: -2px; }
+  .radio {
     flex: none;
-    width: 8px;
-    height: 8px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
-    border: 1.5px solid var(--line);
+    box-shadow: inset 0 0 0 1.6px var(--track);
+    color: var(--on-lapis);
   }
-  .selected .mark { border-color: var(--lapis); background: var(--lapis); }
-  .live .mark { border-color: var(--firouzeh); background: var(--firouzeh); box-shadow: 0 0 0 3px var(--firouzeh-soft); }
-  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .selected .name { font-weight: 600; }
-  .proto { font-size: 11px; color: var(--ink-3); }
-  .lat { font-size: 12px; min-width: 52px; text-align: right; color: var(--ink-2); }
+  .selected .radio { background: var(--lapis); box-shadow: none; }
+  .live .radio { background: var(--firouzeh); box-shadow: none; }
+  .label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .title {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .selected .title { font-weight: 650; }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .flag {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    margin-inline-end: 7px;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .pick .flag { width: 24px; margin-inline: -2px -4px; font-size: 19px; }
+  .flag.bolt { color: var(--saffron); }
+  .server .meta { margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .auto .pick { padding-inline-start: 16px; }
+  .inuse {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--firouzeh);
+    background: color-mix(in srgb, var(--firouzeh) 13%, transparent);
+  }
+  .autobox { display: flex; margin-bottom: 4px; }
+  .autobox + .group-wrap { margin-top: 18px; }
+  .meta strong { font-weight: 600; color: var(--ink-2); }
+  .tag {
+    flex: none;
+    margin-inline-start: 8px;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 650;
+    background: rgb(255 255 255 / 0.16);
+    color: var(--on-card-ink);
+  }
+  .lat { flex: none; font-size: 13px; color: var(--ink-2); text-align: end; min-width: 56px; }
   .lat.slow { color: var(--saffron); }
   .lat.bad { color: var(--pomegranate); }
+  .dots { display: inline-block; width: 26px; height: 6px; border-radius: 3px; background: var(--track); animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { to { opacity: 0.35; } }
+
   .rm {
-    font-size: 12px;
-    color: var(--ink-3);
-    padding: 11px 12px 11px 4px;
-    opacity: 0;
+    flex: none;
+    display: grid;
+    place-items: center;
     width: 0;
+    height: 32px;
+    margin-inline-end: 0;
+    border-radius: 8px;
+    color: var(--ink-3);
+    opacity: 0;
     overflow: hidden;
     white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: opacity 0.12s;
   }
-  .server:hover .rm, .rm:focus-visible, .rm.armed { opacity: 1; width: auto; }
+  .server:hover .rm, .rm:focus-visible, .rm.armed { opacity: 1; width: 32px; margin-inline-end: 8px; }
+  .rm:hover { color: var(--pomegranate); background: var(--pomegranate-soft); }
+  .rm.armed { width: auto; padding: 0 10px; color: #fff; background: var(--pomegranate); }
 
-  /* Add & settings */
-  .form { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 18px; margin: 0 -8px; padding-inline: 8px; }
-  .hint { margin: 0; color: var(--ink-2); font-size: 13px; }
-  textarea, .field input {
+  .menu-wrap { position: relative; }
+  .menu {
+    position: absolute;
+    z-index: 5;
+    inset-inline-end: 0;
+    inset-block-start: 36px;
+    min-width: 230px;
+    padding: 5px;
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line), 0 8px 28px rgb(0 0 0 / 0.16);
+  }
+  .menu button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+  }
+  .menu button:hover { background: var(--hover); }
+  .menu .danger { color: var(--pomegranate); }
+  .menu .danger.armed { background: var(--pomegranate); color: #fff; font-weight: 600; }
+
+  .spin :global(.ic) { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 20px 60px;
+  }
+  .empty h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .empty p { margin: 6px 0 18px; color: var(--ink-2); max-width: 30ch; }
+
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 20px;
+    border-radius: 11px;
+    background: var(--lapis);
+    color: #fff;
+    font-weight: 650;
+    transition: filter 0.15s;
+  }
+  @media (prefers-color-scheme: dark) { .primary { color: #10172a; } }
+  .primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .primary:disabled { opacity: 0.4; }
+  .primary.wide { width: 100%; margin-top: 16px; }
+
+  /* Add & settings pages */
+  .page-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 20px; }
+  .page-body.scroll { display: block; }
+  .lead { margin: 0 4px 12px; color: var(--ink-2); font-size: 13.5px; }
+  .input-box { position: relative; }
+  textarea, .setting input[type="text"] {
     width: 100%;
     background: var(--surface);
-    border: 1px solid var(--line);
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--line);
     border-radius: 12px;
-    padding: 10px 12px;
+    padding: 12px 14px;
     font-size: 13px;
+    line-height: 1.5;
     resize: none;
     user-select: text;
     outline: none;
+    transition: box-shadow 0.15s;
   }
-  textarea:focus, .field input:focus { border-color: var(--lapis); }
-  .actions { display: flex; align-items: center; justify-content: space-between; }
-  .primary {
-    background: var(--lapis);
-    color: #fff;
-    font-weight: 600;
-    padding: 9px 22px;
-    border-radius: 10px;
-  }
-  .primary:disabled { opacity: 0.45; cursor: default; }
+  textarea { padding-bottom: 48px; font-family: "Cascadia Mono", Consolas, "Vazirmatn", monospace; font-size: 12.5px; word-break: break-all; }
+  textarea:focus, .setting input[type="text"]:focus { box-shadow: inset 0 0 0 2px var(--lapis); }
+  textarea::placeholder, input::placeholder { color: var(--ink-3); opacity: 1; }
+  .chip.inbox { position: absolute; inset-inline-end: 8px; inset-block-end: 8px; }
+  .detect { display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; font-size: 13px; color: var(--ink-2); }
+  .detect :global(.ic) { color: var(--lapis); }
+  .detect.bad { color: var(--saffron); }
 
-  .toggle, .field {
+  h2.sec { margin: 20px 4px 8px; font-size: 13px; font-weight: 650; color: var(--ink-2); }
+  h2.sec:first-child { margin-top: 4px; }
+  .setting {
+    position: relative;
     display: flex;
+    align-items: center;
     gap: 14px;
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 12px 14px;
+    padding: 13px 16px;
+    min-height: 56px;
+    width: 100%;
   }
-  .toggle { align-items: center; justify-content: space-between; cursor: pointer; }
-  .toggle span, .field { flex-direction: column; }
-  .toggle span { display: flex; }
-  .field { gap: 4px; }
-  .toggle strong, .field strong { font-weight: 600; }
-  small { color: var(--ink-3); font-size: 12px; }
-  .field input { margin-top: 6px; }
-  .toggle input {
+  label.setting { cursor: pointer; }
+  .setting + .setting::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  .setting .title { font-weight: 550; }
+  .setting .hint { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); line-height: 1.4; }
+  .setting.col { flex-direction: column; align-items: stretch; gap: 10px; cursor: default; }
+  .setting.col input { font-size: 13.5px; padding: 9px 12px; }
+  .link-row { color: var(--ink); }
+  .link-row:hover { background: var(--hover); }
+  .link-row :global(.ic) { color: var(--ink-3); }
+
+  .sw {
     appearance: none;
     flex: none;
-    width: 40px;
-    height: 24px;
-    border-radius: 12px;
-    background: var(--track);
     position: relative;
+    width: 44px;
+    height: 26px;
+    margin: 0;
+    border-radius: 13px;
+    background: var(--track);
     cursor: pointer;
     transition: background 0.2s;
   }
-  .toggle input::after {
+  .sw::after {
     content: "";
     position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 18px;
-    height: 18px;
+    inset-block-start: 3px;
+    inset-inline-start: 3px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: var(--knob);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-    transition: left 0.2s;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: inset-inline-start 0.2s;
   }
-  .toggle input:checked { background: var(--lapis); }
-  .toggle input:checked::after { left: 19px; }
-  .foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 4px; }
-  .start { align-self: flex-start; margin-top: 6px; }
+  .sw:checked { background: var(--lapis); }
+  .sw:checked::after { inset-inline-start: 21px; }
+  .sw:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 
-  /* Route: a quiet two-way choice under the switch. */
-  .mode {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-    margin-top: 10px;
-    padding: 4px;
-    border-radius: 12px;
-    background: var(--track);
-  }
-  .mode button {
-    padding: 6px 0;
-    border-radius: 9px;
-    font-size: 13px;
-    font-weight: 550;
-    color: var(--ink-2);
-  }
-  .mode button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(20 40 40 / 0.12); }
-
-  ul.auto { margin-top: 14px; }
-
+  /* Logs */
   .logs {
     flex: 1;
     min-height: 0;
     overflow: auto;
     background: var(--surface);
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 18px;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
     user-select: text;
+    box-shadow: var(--shadow);
   }
-  .logs p { margin: 0 0 6px; font-size: 11.5px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+  .logs p {
+    margin: 0 0 7px;
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .logs p.warn { color: var(--saffron); }
+  .logs p.bad { color: var(--pomegranate); }
+  .logs .none { font-family: inherit; font-size: 13px; }
+
+  /* Toast */
+  .toast {
+    position: absolute;
+    z-index: 10;
+    inset-inline: 16px;
+    inset-block-end: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    border-radius: 12px;
+    background: var(--toast);
+    color: var(--toast-ink);
+    font-size: 13.5px;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+    animation: rise 0.2s ease-out;
+  }
+  .toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .toast.error { background: var(--pomegranate); color: #fff; }
+  .toast .iconbtn { color: inherit; opacity: 0.8; }
+  .toast .iconbtn:hover { background: rgb(255 255 255 / 0.15); color: inherit; opacity: 1; }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
+
+  /* Short windows: give the server list more room. */
+  @media (max-height: 620px) {
+    .top { min-height: 38px; margin-bottom: 4px; }
+    .card { padding: 14px 16px; }
+    .stats { margin-top: 10px; padding-top: 10px; }
+    .route { margin-top: 8px; }
+    .section-head { margin: 10px 0 6px; }
+  }
 </style>

@@ -6,42 +6,79 @@
   font-display: block;
 }
 
+/* Windows has no colour flag emoji: server names like "🇩🇪 Server One" would show "DE".
+   This font covers only the flag code points (Twemoji art, CC-BY 4.0). */
+@font-face {
+  font-family: "Flags";
+  src: url("./assets/fonts/TwemojiCountryFlags.woff2") format("woff2");
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+  font-display: block;
+}
+
 :root {
   /* Firouzeh (turquoise) means "connected" and nothing else. */
-  --firouzeh: #159c94;
-  --firouzeh-soft: #d5eeec;
-  --lapis: #2b4c9b;
-  --saffron: #b97f0c;
-  --pomegranate: #b8433a;
+  --firouzeh: #0c7f78;
+  --on-card: #0c7f78;
+  --on-card-ink: #ffffff;
+  --on-card-ink-2: #d3f1ee;
+  --on-track: #5fd0c7;
 
-  --bg: #edf1f0;
+  --lapis: #2f55b5;        /* your choice: selection, actions */
+  --lapis-soft: #e6ecfa;
+  --saffron: #9a6400;      /* attention */
+  --saffron-soft: #fff3d9;
+  --saffron-line: #ecc77a;
+  --pomegranate: #b3392f;  /* failure */
+  --pomegranate-soft: #fbe9e7;
+
+  --bg: #eef2f1;
   --surface: #ffffff;
-  --ink: #1a2422;
-  --ink-2: #55625f;
-  --ink-3: #8a9693;
-  --line: #d9e1df;
-  --track: #dde4e2;
+  --hover: #f3f6f5;
+  --ink: #14201e;
+  --ink-2: #44524f;
+  --ink-3: #66736f;
+  --line: #e1e7e5;
+  --track: #d5dcda;
   --knob: #ffffff;
+  --seg: #ffffff;
+  --on-lapis: #ffffff;
+  --toast: #1d2927;
+  --toast-ink: #f1f5f4;
+  --shadow: 0 1px 2px rgb(20 40 36 / 0.06), 0 4px 16px rgb(20 40 36 / 0.06);
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --firouzeh: #2bb5ac;
-    --firouzeh-soft: #163b3b;
-    --lapis: #8ea9ec;
-    --saffron: #e2ac3f;
-    --pomegranate: #e4776d;
+    --firouzeh: #3cc3b8;
+    --on-card: #0f4643;
+    --on-card-ink: #e9fffc;
+    --on-card-ink-2: #a5dcd6;
+    --on-track: #3cc3b8;
 
-    --bg: #17202b;
-    --surface: #1f2a36;
-    --ink: #e7edf0;
-    --ink-2: #a9b6bf;
-    --ink-3: #74828d;
-    --line: #2c3a48;
-    --track: #2c3a48;
-    --knob: #e7edf0;
+    --lapis: #8fa9f0;
+    --lapis-soft: #232f4a;
+    --saffron: #e9b54e;
+    --saffron-soft: #33280f;
+    --saffron-line: #6b5420;
+    --pomegranate: #f08a80;
+    --pomegranate-soft: #3a1f1d;
+
+    --bg: #12181c;
+    --surface: #1b2328;
+    --hover: #222c32;
+    --ink: #e6ecee;
+    --ink-2: #b2bec4;
+    --ink-3: #8b98a0;
+    --line: #29343b;
+    --track: #36434b;
+    --knob: #f2f6f7;
+    --seg: #4a5860;
+    --on-lapis: #10172a;
+    --toast: #e6ecee;
+    --toast-ink: #12181c;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
 
     color-scheme: dark;
   }
@@ -54,9 +91,9 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Vazirmatn", "Segoe UI", system-ui, sans-serif;
+  font-family: "Flags", "Vazirmatn", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -75,13 +112,20 @@ button {
   background: none;
   border: 0;
   padding: 0;
+  text-align: start;
 }
+button:disabled { cursor: default; }
 
+:focus { outline: none; }
 :focus-visible {
   outline: 2px solid var(--lapis);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-thumb { background: var(--track); border-radius: 5px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
