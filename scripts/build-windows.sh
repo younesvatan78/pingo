@@ -17,6 +17,19 @@ LDFLAGS="-s -w -X paya/internal/version.Version=$VERSION"
 mkdir -p build
 # The window's file properties (Explorer → Details) carry the version too.
 sed -i "s/\"productVersion\": \"[^\"]*\"/\"productVersion\": \"$VERSION\"/" app/wails.json
+# Version resources (Explorer → Details; code signing requires product name and version on
+# every binary). go-winres writes rsrc_windows_amd64.syso, which go build links in; the files
+# are removed again when the script exits.
+trap 'rm -f cmd/paya-service/rsrc_windows_amd64.syso cmd/payactl/rsrc_windows_amd64.syso cmd/paya-tray/rsrc_windows_amd64.syso' EXIT
+winres() { # <cmd dir> <exe name> <description> <cli|gui>
+	GOOS= GOARCH= go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 \
+		--out "cmd/$1/rsrc" --manifest "$4" --icon app/build/windows/icon.ico \
+		--product-name Paya --product-version "$VERSION" --file-version "$VERSION" \
+		--file-description "$3" --original-filename "$2" --copyright "GPL-3.0"
+}
+winres paya-service paya-service.exe "Paya service" cli
+winres payactl payactl.exe "Paya command line" cli
+winres paya-tray paya-tray.exe "Paya tray icon" gui
 go build -trimpath -ldflags "$LDFLAGS" -o build/paya-service.exe ./cmd/paya-service
 go build -trimpath -ldflags "$LDFLAGS" -o build/payactl.exe ./cmd/payactl
 go build -trimpath -ldflags "$LDFLAGS -H windowsgui" -o build/paya-tray.exe ./cmd/paya-tray

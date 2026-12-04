@@ -7,7 +7,10 @@ cd "$(dirname "$0")/.."
 VERSION=${VERSION:-$(cat VERSION)}
 export VERSION
 
-scripts/build-windows.sh
+# PAYA_SKIP_BUILD=1 packages the programs already in build/ (CI signs them first).
+if [ "${PAYA_SKIP_BUILD:-}" != 1 ]; then
+	scripts/build-windows.sh
+fi
 
 # Optional Authenticode signing (osslsigncode): set PAYA_SIGN_PFX_BASE64 (a base64 .pfx)
 # and PAYA_SIGN_PASSWORD. Unsigned builds work, but SmartScreen warns on first run.

@@ -61,15 +61,76 @@ Builds are cross-compiled from Linux; tunnel behaviour must be tested on a real 
 All six milestones are done; v0.1.0 has not been tagged or released yet.
 
 Next, roughly in order:
-1. **Code signing**: make the repo public, apply to SignPath Foundation, then replace the PFX
-   signing step in `scripts/package-windows.sh` / `release.yml` with SignPath's GitHub Action.
+1. **Code signing**: see "Code signing (SignPath Foundation)" below; `release.yml` is ready and
+   signs once the SignPath variables are set.
 2. **First release**: `git tag v0.1.0 && git push origin v0.1.0` (release.yml builds and publishes
    `PayaSetup-<version>.exe` and `SHA256SUMS.txt`). The release workflow has not run yet.
 3. **Open checks**: SS-2022 at runtime (no link tested yet); failover against a server that really
    dies (Windows Firewall cannot simulate it under sing-tun's WFP filters); a few days of use with
    the old garbage collector to confirm the crash is gone (`%ProgramData%\Paya\logs\crash.log`).
-4. **Ideas not started**: Persian (RTL) UI (all strings are in one table in `App.svelte`), `paya://`
-   links to add a subscription in one click, auto-update of Paya itself, per-app split tunnelling.
+4. **Ideas not started**: `paya://` links to add a subscription in one click, auto-update of Paya
+   itself, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
+   Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon.
+
+## macOS port (planned, not started)
+
+About 720 lines are Windows-only; everything else carries over: xray-core, sing-tun (darwin
+`utun`), store, subscriptions, Iran rules, Fastest/failover, the service API, the Svelte window
+(Wails supports macOS) and the tray (fyne systray draws a menu-bar item).
+
+**Approach: root daemon + utun**, the same design as Windows (Clash Verge works this way). Apple's
+Network Extension (`NEPacketTunnelProvider`, what Shadowrocket uses) needs a Swift host app, the
+Go core as a framework and a paid developer account even to test; only worth it for the Mac
+App Store. Revisit then.
+
+| Part | Windows file | macOS |
+|---|---|---|
+| Service | `cmd/paya-service/service_windows.go` (SCM) | launchd daemon `/Library/LaunchDaemons/org.paya.service.plist`, root, `KeepAlive` for crash restart; same `running`/`upgrading` markers |
+| API transport | `internal/api/pipe_windows.go` (named pipe) | Unix socket `/var/run/paya.sock`, group `admin` or `staff` read/write |
+| Kill switch | `internal/killswitch/killswitch_windows.go` (WFP) | pf anchor `org.paya` loaded with `pfctl -a`: pass on `utun*`, loopback, LAN, DHCP and the service's own traffic (route-to the physical interface / user `root`), block the rest; enable pf with a reference token (`pfctl -E`/`-X`) so other users of pf are not disturbed; survives crash; reboot needs the daemon to reload it |
+| DNS | sing-tun hijack + WFP port-53 block | sing-tun routes; set the tunnel DNS as system DNS via SystemConfiguration (`scutil`) for every service, restore on disconnect and after a crash (keep the old values in the data dir) |
+| Server lookup | `internal/engine/resolve_windows.go` | `/etc/resolv.conf` / `scutil --dns` servers, then 1.1.1.1/8.8.8.8 |
+| Bind to NIC | `IP_UNICAST_IF` | `IP_BOUND_IF` (sing supports it); interface monitor via route socket (sing-tun) |
+| Single instance, tray start | `single_windows.go`, `app/tray_windows.go` | lock file; LaunchAgent for the tray at login |
+| Data and logs | `%ProgramData%\Paya` | `/Library/Application Support/Paya`, logs in `/Library/Logs/Paya` |
+| Installer | NSIS | `.pkg` (`pkgbuild` + `productbuild`): app to `/Applications/Paya.app` (window + tray inside), daemon binary, LaunchDaemon + LaunchAgent plists, postinstall loads them; uninstall script in the app |
+| Build | cross-compiled on Linux | needs a Mac (Wails/cgo for the window and tray); universal binary (arm64 + amd64) via `lipo`; a macOS GitHub runner for releases |
+
+**Distribution**: without Apple Developer ID signing + notarization ($99/year), Gatekeeper blocks
+the app ("cannot be opened"). Fine for development; required before anyone else gets it.
+SignPath covers Windows only.
+
+**Steps**
+1. M-mac-1: daemon + unix socket + utun tunnel on a test Mac, all traffic and
+   Iran direct, payactl working; window and tray built natively.
+2. M-mac-2: pf kill switch, system DNS handling and restore, sleep/Wi-Fi changes, crash restart.
+3. M-mac-3: `.pkg`, LaunchAgent tray, uninstall, CI on a macOS runner, signing/notarization
+   once there is a developer account.
+
+Test on a real Mac, the same way as the Windows test PC.
+
+## Code signing (SignPath Foundation)
+
+Requirements from signpath.org/terms (checked 2026-12-04): OSI license for all components, no
+proprietary parts, actively maintained, **already released in the form to be signed**,
+functionality described on the download page, built verifiably on **GitHub-hosted runners**,
+MFA for every team member (GitHub and SignPath), roles (authors, reviewers, approvers), every
+release approved by hand, a privacy policy, uninstall provided, product name and version
+metadata on every signed binary. The publisher on the certificate is "SignPath Foundation".
+Unsigned upstream binaries may be included in signed installers.
+
+Plan:
+1. Version resources on all four exes (done: `go-winres` at build time).
+2. README "Code signing policy" section with SignPath's attribution, roles and privacy policy.
+3. Make the repo public; turn on GitHub 2FA.
+4. Release v0.1.0 unsigned (the "already released" rule).
+5. Apply at signpath.org/apply. After approval: create the project, an artifact configuration
+   for the exes and one for the installer, the GitHub.com trusted build system, and the repo
+   secret `SIGNPATH_API_TOKEN` + variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`,
+   `SIGNPATH_POLICY_SLUG` (release-signing). `release.yml` then signs in two rounds: the four
+   exes, then the installer built from the signed exes.
+6. Open: the NSIS uninstaller is written at install time and stays unsigned (signing it needs a
+   two-pass build with `!uninstfinalize`).
 
 Testing: cross-compile here, run on a real Windows PC. `scripts/package-windows.sh`, then install
 `build/PayaSetup-<version>.exe` (silent: `/S`). The tray autostarts at sign-in; the window starts

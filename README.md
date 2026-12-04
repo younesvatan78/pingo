@@ -59,6 +59,42 @@ go test ./...                 # unit tests
 The version comes from `VERSION`. Builds use `GOEXPERIMENT=nogreenteagc`: Go 1.26's new garbage
 collector crashed the service (see PLAN.md).
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+Release files are built from this repository by GitHub Actions and signed only after a
+maintainer approves each release. The signed files are `Paya.exe`, `paya-service.exe`,
+`paya-tray.exe`, `payactl.exe` and `PayaSetup-<version>.exe`. The installer also carries the
+Microsoft WebView2 bootstrapper, signed by Microsoft.
+
+- Committers and reviewers: [younesvatan78](https://github.com/younesvatan78)
+- Approvers: [younesvatan78](https://github.com/younesvatan78)
+
+## Privacy policy
+
+Paya has no accounts, no analytics and no telemetry. It sends nothing to its developers.
+It connects only to these places, for these reasons:
+
+- **Your servers and subscription addresses**, the ones you add. A subscription update is a
+  normal web request to the address you gave, with the user agent `Paya/0.1`.
+- **Connection checks**: a web request through your server to Cloudflare's 1.1.1.1 (and
+  2606:4700:4700::1111 for IPv6) when you connect, test servers, or while connected, to measure
+  ping and notice a dead server.
+- **DNS**: website names are looked up through your server, by default with Google's DNS
+  (`https://8.8.8.8/dns-query`; you can change it in Settings). In Iran direct mode, Iranian
+  names are looked up with the Iranian DNS servers 217.218.155.155 and 78.157.42.100 (also
+  changeable). To find your server's address before the tunnel is up, Paya asks your
+  computer's own DNS servers, then 1.1.1.1 and 8.8.8.8.
+- **The Iran site list**, only if you use Iran direct: downloaded from GitHub
+  (`raw.githubusercontent.com`) or jsDelivr (`cdn.jsdelivr.net`) and refreshed every few days.
+- **Microsoft**, only during installation and only if the WebView2 Runtime is missing: the
+  installer runs Microsoft's WebView2 bootstrapper, which downloads the runtime.
+
+Servers, subscriptions, settings and logs stay on your computer in `%ProgramData%\Paya`.
+Uninstalling asks whether to delete them.
+
 ## License
 
 Paya is licensed under the [GNU General Public License v3.0](LICENSE).
