@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,10 +22,14 @@ import (
 )
 
 type status struct {
-	State   string `json:"state"`
-	Profile string `json:"profile"`
-	Error   string `json:"error"`
-	Mode    string `json:"mode"`
+	State   string    `json:"state"`
+	Profile string    `json:"profile"`
+	Error   string    `json:"error"`
+	Mode    string    `json:"mode"`
+	Since   time.Time `json:"since"`
+	Latency int64     `json:"latency"` // nanoseconds
+	Up      int64     `json:"up"`
+	Down    int64     `json:"down"`
 }
 
 type settings struct {
@@ -86,6 +92,12 @@ type tray struct {
 	iconOn   []byte
 	iconOff  []byte
 	iconWait []byte
+
+	// Live speed for the hover summary, from the once-a-second counters.
+	last     status
+	lastAt   time.Time
+	upRate   float64
+	downRate float64
 }
 
 func main() {
@@ -171,7 +183,7 @@ func (t *tray) watch() {
 			case "status":
 				var s status
 				if json.Unmarshal(data, &s) == nil {
-					t.update(func() { t.st = s })
+					t.update(func() { t.sample(s); t.st = s })
 				}
 			case "data":
 				var d svcData
@@ -191,22 +203,23 @@ func (t *tray) update(f func()) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	f()
-	icon, head, tip, toggle := "off", "Not connected", "Paya: not connected", "Connect"
+	icon, head, toggle := "off", "Not connected", "Connect"
 	switch {
 	case !t.service:
-		head, tip = "Paya service is not running", "Paya: service not running"
+		head = "Paya service is not running"
 		t.toggle.Disable()
 	case t.st.State == "connected":
-		icon, head, tip, toggle = "on", "Connected to "+t.st.Profile, "Paya: connected to "+t.st.Profile, "Disconnect"
+		icon, head, toggle = "on", "Connected to "+t.st.Profile, "Disconnect"
 	case t.st.State == "connecting":
-		icon, head, tip, toggle = "wait", "Connecting…", "Paya: connecting", "Cancel"
+		icon, head, toggle = "wait", "Connecting…", "Cancel"
 	case t.st.State == "disconnecting":
-		icon, head, tip = "wait", "Disconnecting…", "Paya: disconnecting"
+		icon, head = "wait", "Disconnecting…"
 	case t.blocking:
-		icon, head, tip, toggle = "wait", "Internet blocked until Paya reconnects", "Paya: blocking until reconnected", "Turn off and unblock"
+		icon, head, toggle = "wait", "Internet blocked until Paya reconnects", "Turn off and unblock"
 	case t.st.Error != "":
 		head = "Not connected: " + shorten(t.st.Error, 60)
 	}
+	tip := t.summary()
 	if t.service {
 		t.toggle.Enable()
 	}
@@ -221,10 +234,7 @@ func (t *tray) update(f func()) {
 			systray.SetIcon(t.iconOff)
 		}
 	}
-	if len(tip) > 120 {
-		tip = tip[:120]
-	}
-	systray.SetTooltip(tip)
+	systray.SetTooltip(fitTip(tip))
 	t.head.SetTitle(head)
 	t.toggle.SetTitle(toggle)
 	if w := t.data.subWarning(); w != "" {
@@ -240,6 +250,107 @@ func (t *tray) update(f func()) {
 		t.global.Check()
 		t.bypass.Uncheck()
 	}
+}
+
+// sample turns the cumulative counters into smoothed bytes per second.
+func (t *tray) sample(s status) {
+	now := time.Now()
+	if s.State != "connected" {
+		t.upRate, t.downRate, t.lastAt = 0, 0, time.Time{}
+		return
+	}
+	if !t.lastAt.IsZero() && t.last.Since.Equal(s.Since) {
+		if dt := now.Sub(t.lastAt).Seconds(); dt > 0.4 {
+			up := math.Max(0, float64(s.Up-t.last.Up)/dt)
+			down := math.Max(0, float64(s.Down-t.last.Down)/dt)
+			t.upRate = 0.4*t.upRate + 0.6*up
+			t.downRate = 0.4*t.downRate + 0.6*down
+		}
+	}
+	t.last, t.lastAt = s, now
+}
+
+// summary is what shows when the pointer rests on the tray icon: the state, the server,
+// live speed and ping, the route, and any subscription warning.
+func (t *tray) summary() string {
+	route := "All traffic"
+	if t.data.Settings.Mode == "bypass-iran" {
+		route = "Iran direct"
+	}
+	var lines []string
+	switch {
+	case !t.service:
+		lines = []string{"Paya: service not running"}
+	case t.st.State == "connected":
+		lines = []string{
+			"Paya: connected",
+			shorten(plainName(t.st.Profile), 40),
+			fmt.Sprintf("↓ %s   ↑ %s   %d ms", rate(t.downRate), rate(t.upRate), t.st.Latency/1e6),
+			route + "   " + elapsed(time.Since(t.st.Since)),
+		}
+	case t.st.State == "connecting":
+		lines = []string{"Paya: connecting…", route}
+	case t.st.State == "disconnecting":
+		lines = []string{"Paya: disconnecting…"}
+	case t.blocking:
+		lines = []string{"Paya: internet blocked", "Reconnecting…"}
+	case t.st.Error != "":
+		lines = []string{"Paya: not connected", shorten(t.st.Error, 60)}
+	default:
+		lines = []string{"Paya: not connected", route}
+	}
+	if w := t.data.subWarning(); w != "" && t.service {
+		lines = append(lines, "⚠ "+shorten(w, 40))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// plainName drops flag emoji wherever they are: Windows tooltips show them as two letters.
+func plainName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r >= 0x1F1E6 && r <= 0x1F1FF {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func rate(bps float64) string {
+	switch {
+	case bps >= 1<<20:
+		return fmt.Sprintf("%.1f MB/s", bps/(1<<20))
+	case bps >= 1<<10:
+		return fmt.Sprintf("%.0f KB/s", bps/(1<<10))
+	default:
+		return fmt.Sprintf("%.0f B/s", bps)
+	}
+}
+
+func elapsed(d time.Duration) string {
+	d = d.Round(time.Second)
+	h, m, s := int(d.Hours()), int(d.Minutes())%60, int(d.Seconds())%60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+	}
+	return fmt.Sprintf("%d:%02d", m, s)
+}
+
+// fitTip keeps the tooltip within Windows' 128 UTF-16 units, terminator included; the
+// systray library copies longer text without a terminator.
+func fitTip(s string) string {
+	n := 0
+	for i, r := range s {
+		w := 1
+		if r > 0xFFFF {
+			w = 2
+		}
+		if n+w > 126 {
+			return s[:i] + "…"
+		}
+		n += w
+	}
+	return s
 }
 
 func shorten(s string, n int) string {

@@ -2,6 +2,7 @@
 //   npm run dev, then open /preview.html?s=on (scenarios: off on connecting empty error blocking nosvc)
 // Add &v=settings|add|logs to open another view, and &dark=1 for the dark theme.
 const q = new URLSearchParams(location.search)
+localStorage.setItem('paya.lang', q.get('lang') || 'en')
 const scen = q.get('s') || 'off'
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString()
 const day = 86400000
@@ -17,7 +18,7 @@ let data = {
     sv('a5', 's1', '🇺🇸 Server Five, with a long name (backup)', 'hysteria2', -1),
     sv('b1', 's2', 'Work server', 'shadowsocks', 0),
     sv('b2', 's2', 'Work server 2', 'vless', 0),
-    sv('m1', '', 'My own server', 'wireguard', 158),
+    sv('m1', '', 'سرور خودم', 'wireguard', 158),
   ],
   subscriptions: scen === 'empty' ? [] : [
     { id: 's1', name: 'My VPN', url: 'https://sub.example.net/abc', updatedAt: iso(3600e3),

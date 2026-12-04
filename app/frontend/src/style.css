@@ -102,6 +102,10 @@ html, body {
 
 #app { height: 100%; }
 
+/* Persian: connected script, so no tracking; a little more line height for the dots. */
+html[lang="fa"] * { letter-spacing: 0 !important; }
+html[lang="fa"] body { line-height: 1.6; }
+
 button, input, textarea {
   font: inherit;
   color: inherit;

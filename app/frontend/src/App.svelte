@@ -2,105 +2,18 @@
   import { onMount } from 'svelte'
   import * as Paya from '../wailsjs/go/main/App.js'
   import { EventsOn, ClipboardGetText, ClipboardSetText } from '../wailsjs/runtime/runtime.js'
+  import { en, fa, toFa } from './i18n.js'
 
-  // Every visible string lives here so a Persian (RTL) table can be added later.
-  const t = {
-    notConnected: 'Not connected',
-    connecting: 'Connecting…',
-    connected: 'Connected',
-    disconnecting: 'Disconnecting…',
-    noServerYet: 'Add a server to connect',
-    blockedTitle: 'Internet blocked',
-    blockedText: 'The connection dropped. Paya keeps trying to reconnect, and nothing gets out until it does.',
-    unblock: 'Turn off and unblock',
-    noServiceTitle: 'Paya service isn’t running',
-    noServiceText: 'It normally starts within a minute. If it doesn’t, restart the computer or reinstall Paya.',
-    down: 'Download speed',
-    up: 'Upload speed',
-    downShort: 'Down',
-    upShort: 'Up',
-    ping: 'Ping',
-    time: 'Time',
-    totals: (d, u) => `${d} downloaded, ${u} uploaded`,
-    routeAll: 'All traffic',
-    routeIran: 'Iran direct',
-    routeAllHint: 'Everything goes through the VPN',
-    routeIranHint: 'Iranian sites and apps skip the VPN',
-    servers: 'Servers',
-    test: 'Test',
-    testing: 'Testing',
-    testHint: 'Measure the ping of every server',
-    add: 'Add',
-    autoTitle: 'Pick the best server for me',
-    autoOn: 'Paya uses the server with the lowest ping, and switches if it stops working.',
-    autoOff: 'Off: you choose by tapping a server below.',
-    autoCard: 'Best server (lowest ping)',
-    findingTesting: 'Testing servers…',
-    inUse: 'In use',
-    autoTag: 'Auto',
-    autoTagHint: 'Picked automatically: the server with the lowest ping',
-    byHand: 'Added by hand',
-    failed: 'No reply',
-    untested: '',
-    remove: 'Remove',
-    removeConfirm: 'Remove?',
-    removeServer: (n) => `Remove ${n}`,
-    update: 'Update now',
-    updating: 'Updating…',
-    copyAddress: 'Copy subscription address',
-    removeSub: 'Remove subscription',
-    removeSubConfirm: 'Click again to remove',
-    subMenu: (n) => `Options for ${n}`,
-    copied: 'Copied',
-    quotaOf: (u, total) => `${u} of ${total} used`,
-    quotaUnlimited: (u) => `${u} used, no data limit`,
-    daysLeft: (d) => (d === 1 ? '1 day left' : `${d} days left`),
-    expiresToday: 'Expires today',
-    expired: 'Expired',
-    updateFailed: 'Last update failed',
-    emptyTitle: 'Add your first server',
-    emptyText: 'Paste a subscription address from your VPN provider, or a single server link.',
-    emptyAction: 'Add servers',
-    back: 'Back',
-    addTitle: 'Add servers',
-    addHint: 'Paste a subscription address, or one or more server links (vless, vmess, trojan, ss, hy2, wireguard or socks), one per line.',
-    paste: 'Paste',
-    adding: 'Adding…',
-    addSub: 'Subscription address',
-    addLinks: (n) => (n === 1 ? '1 server link' : `${n} server links`),
-    addUnknown: 'This doesn’t look like a subscription address or server link.',
-    settings: 'Settings',
-    secConnection: 'Connection',
-    secIran: 'Iran direct',
-    secAdvanced: 'Advanced',
-    secAbout: 'About',
-    killSwitch: 'Block the internet if Paya drops',
-    killSwitchHint: 'Nothing gets out until Paya reconnects. Turning Paya off lifts the block.',
-    autoSwitch: 'Leave my server if it stops working',
-    autoSwitchHint: 'For when you pick the server yourself. After about 45 seconds without a connection, Paya moves to the quickest working server.',
-    autoConnect: 'Reconnect when Windows starts',
-    autoConnectHint: 'Only if Paya was on when the computer shut down.',
-    mux: 'Fewer connections (mux)',
-    muxHint: 'Shares one connection to the server between apps. Turn it off if a server misbehaves.',
-    iranDns: 'DNS for Iranian sites',
-    iranDnsHint: 'Leave empty for the defaults: 217.218.155.155 and 78.157.42.100.',
-    rules: 'Iran site list',
-    rulesNone: 'Downloads the first time you use Iran direct.',
-    rulesAt: (d) => `Updated ${d}. Refreshes itself every few days.`,
-    rulesDone: 'Iran site list updated',
-    dns: 'DNS server',
-    dnsHint: 'A DNS-over-HTTPS address, sent through the VPN. Leave empty for the default.',
-    dnsDefault: 'https://8.8.8.8/dns-query',
-    saved: 'Saved',
-    logs: 'Logs',
-    logsHint: 'What the Paya service did recently',
-    logsEmpty: 'Nothing logged yet.',
-    refresh: 'Refresh',
-    copy: 'Copy',
-    version: (v) => `Paya ${v}`,
-    license: 'Free and open source under GPL-3.0',
-    dismiss: 'Dismiss',
-  }
+  // Language: the user's choice, else Persian when Windows is set to Persian.
+  const savedLang = (() => { try { return localStorage.getItem('paya.lang') } catch { return null } })()
+  let lang = $state(savedLang === 'fa' || savedLang === 'en' ? savedLang : (navigator.language || '').toLowerCase().startsWith('fa') ? 'fa' : 'en')
+  const t = $derived(lang === 'fa' ? fa : en)
+  const num = (x) => (lang === 'fa' ? toFa(x) : String(x))
+  $effect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr'
+    try { localStorage.setItem('paya.lang', lang) } catch {}
+  })
 
   const protoNames = { vless: 'VLESS', vmess: 'VMess', trojan: 'Trojan', shadowsocks: 'Shadowsocks', hysteria2: 'Hysteria2', wireguard: 'WireGuard', socks: 'SOCKS' }
 
@@ -135,7 +48,7 @@
   const auto = $derived(selected === 'auto')
   const mode = $derived(data.settings?.mode === 'bypass-iran' ? 'bypass-iran' : 'global')
   const selectedName = $derived(selected === 'auto' ? t.autoCard : servers.find((s) => s.id === selected)?.profile.name || '')
-  const rulesDate = $derived(rules && new Date(rules).getUTCFullYear() > 2000 ? new Date(rules).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
+  const rulesDate = $derived(rules && new Date(rules).getUTCFullYear() > 2000 ? new Date(rules).toLocaleDateString(lang === 'fa' ? 'fa-IR' : undefined, { day: 'numeric', month: lang === 'fa' ? 'long' : 'short' }) : '')
   const card = $derived(!service ? 'nosvc' : blocking && !on ? 'blocked' : st)
   const canToggle = $derived(service && st !== 'disconnecting' && (on || pending || blocking || servers.length > 0))
 
@@ -144,7 +57,7 @@
     if (!parts.length) return null
     if (parts.length === 1 && /^https?:\/\//i.test(parts[0])) return { ok: true, text: t.addSub }
     const n = parts.filter((p) => /^(vless|vmess|trojan|ss|hysteria2|hy2|wireguard|wg|socks|socks5):\/\//i.test(p)).length
-    return n ? { ok: true, text: t.addLinks(n) } : { ok: false, text: t.addUnknown }
+    return n ? { ok: true, text: t.addLinks(num(n)) } : { ok: false, text: t.addUnknown }
   })
 
   function apply(s) {
@@ -292,29 +205,33 @@
 
   // Formatting
 
-  function bytes(n) {
-    if (!n || n < 1) return '0 B'
-    const u = ['B', 'KB', 'MB', 'GB', 'TB']
+  function sizeParts(n) {
+    const u = t.units
+    if (!n || n < 1) return { v: num(0), u: u[0] }
     const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), u.length - 1)
     const v = n / 1024 ** i
-    return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+    return { v: num(v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)), u: u[i] }
+  }
+
+  function bytes(n) {
+    const p = sizeParts(n)
+    return `${p.v} ${p.u}`
   }
 
   function speed(n) {
-    if (n < 1024) return { v: n < 1 ? '0' : String(Math.round(n)), u: 'B/s' }
-    const [v, u] = bytes(n).split(' ')
-    return { v, u: `${u}/s` }
+    const p = sizeParts(n)
+    return { v: p.v, u: t.perSec(p.u) }
   }
 
   function since(iso) {
     const s = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000))
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
     const pad = (x) => String(x).padStart(2, '0')
-    return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
+    return num(h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`)
   }
 
   function latency(sv) {
-    if (sv.latencyMs > 0) return { text: `${sv.latencyMs} ms`, kind: sv.latencyMs > 800 ? 'slow' : '' }
+    if (sv.latencyMs > 0) return { text: `${num(sv.latencyMs)} ms`, kind: sv.latencyMs > 800 ? 'slow' : '' }
     if (sv.latencyMs < 0) return { text: t.failed, kind: 'bad' }
     return { text: '', kind: '' }
   }
@@ -330,7 +247,7 @@
     const expired = days !== null && days <= 0
     return {
       usage: i.total ? t.quotaOf(bytes(used), bytes(i.total)) : t.quotaUnlimited(bytes(used)),
-      left: days === null ? '' : expired ? t.expired : days === 1 && exp - now < 86400000 / 2 ? t.expiresToday : t.daysLeft(days),
+      left: days === null ? '' : expired ? t.expired : days === 1 && exp - now < 86400000 / 2 ? t.expiresToday : t.daysLeft(num(days)),
       pct: i.total ? Math.min(100, frac * 100) : 0,
       total: i.total || 0,
       level: expired || frac >= 1 ? 'bad' : frac > 0.9 || (days !== null && days <= 3) ? 'low' : '',
@@ -346,7 +263,7 @@
 
 {#snippet icon(name, size = 18)}
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor"
-    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="ic">
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="ic {name === 'back' || name === 'chev' || name === 'split' ? 'flip' : ''}">
     {#if name === 'settings'}
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
     {:else if name === 'plus'}
@@ -389,7 +306,7 @@
 
 {#snippet name(text)}
   {@const n = splitFlag(text)}
-  {#if n.flag}<span class="flag" aria-hidden="true">{n.flag}</span>{/if}<span class="nm">{n.rest}</span>
+  {#if n.flag}<span class="flag" aria-hidden="true">{n.flag}</span>{/if}<span class="nm" dir="auto">{n.rest}</span>
 {/snippet}
 
 {#snippet row(sv)}
@@ -402,7 +319,7 @@
       {#if !auto}<span class="radio" aria-hidden="true">{#if isSel || isLive}{@render icon('check', 13)}{/if}</span>{/if}
       {#if n.flag}<span class="flag" aria-hidden="true">{n.flag}</span>{/if}
       <span class="label">
-        <span class="title"><span class="nm">{n.rest}</span></span>
+        <span class="title"><span class="nm" dir="auto">{n.rest}</span></span>
         <span class="meta">{protoNames[sv.profile.protocol] || sv.profile.protocol}</span>
       </span>
       {#if isLive && auto}<span class="inuse">{t.inUse}</span>{/if}
@@ -429,7 +346,7 @@
 <main>
   {#if view === 'home'}
     <header class="top">
-      <span class="brand"><span class="logo" aria-hidden="true"></span>Paya</span>
+      <span class="brand"><span class="logo" aria-hidden="true"></span>{t.brand}</span>
       <button class="iconbtn" onclick={openSettings} aria-label={t.settings} title={t.settings}>{@render icon('settings', 20)}</button>
     </header>
 
@@ -467,7 +384,7 @@
         <dl class="stats" title={t.totals(bytes(status.down), bytes(status.up))}>
           <div><dt title={t.down}>{@render icon('down', 13)}{t.downShort}</dt><dd>{d.v}<small>{d.u}</small></dd></div>
           <div><dt title={t.up}>{@render icon('up', 13)}{t.upShort}</dt><dd>{u.v}<small>{u.u}</small></dd></div>
-          <div><dt>{t.ping}</dt><dd>{Math.round((status.latency || 0) / 1e6)}<small>ms</small></dd></div>
+          <div><dt>{t.ping}</dt><dd>{num(Math.round((status.latency || 0) / 1e6))}<small>ms</small></dd></div>
           <div><dt>{t.time}</dt><dd>{since(status.since)}</dd></div>
         </dl>
       {:else if card === 'blocked'}
@@ -511,7 +428,7 @@
           <section class="group-wrap">
             <div class="group-head">
               <div class="label">
-                <h3 title={sub.name}>{sub.name}</h3>
+                <h3 title={sub.name} dir="auto">{sub.name}</h3>
                 {#if sub.lastError}
                   <p class="meta bad" title={sub.lastError}>{t.updateFailed}</p>
                 {:else if q}
@@ -574,7 +491,7 @@
       <p class="lead">{t.addHint}</p>
       <div class="input-box">
         <!-- svelte-ignore a11y_autofocus -->
-        <textarea bind:value={addText} rows="7" spellcheck="false" autofocus aria-label={t.addTitle}
+        <textarea dir="ltr" bind:value={addText} rows="7" spellcheck="false" autofocus aria-label={t.addTitle}
           placeholder="https://…   or   vless://…"
           onkeydown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && addText.trim() && submitAdd()}></textarea>
         <button class="chip inbox" onclick={async () => (addText = ((await ClipboardGetText()) ?? '').trim())}>{@render icon('paste', 15)}{t.paste}</button>
@@ -593,6 +510,12 @@
       <h1 class="page">{t.settings}</h1>
     </header>
     <section class="page-body scroll">
+      <h2 class="sec">{t.secLanguage}</h2>
+      <div class="route seg" role="radiogroup" aria-label={t.secLanguage}>
+        <button role="radio" aria-checked={lang === 'en'} class:active={lang === 'en'} onclick={() => (lang = 'en')} lang="en">English</button>
+        <button role="radio" aria-checked={lang === 'fa'} class:active={lang === 'fa'} onclick={() => (lang = 'fa')} lang="fa">فارسی</button>
+      </div>
+
       <h2 class="sec">{t.secConnection}</h2>
       <div class="group">
         {@render toggleRow(t.killSwitch, t.killSwitchHint, data.settings?.killSwitch, (v) => run(() => Paya.SetKillSwitch(v)))}
@@ -605,7 +528,7 @@
       <div class="group">
         <label class="setting col">
           <span class="label"><span class="title">{t.iranDns}</span><span class="hint">{t.iranDnsHint}</span></span>
-          <input type="text" bind:value={iranDnsText} placeholder="217.218.155.155, 78.157.42.100" spellcheck="false"
+          <input type="text" dir="ltr" bind:value={iranDnsText} placeholder="217.218.155.155, 78.157.42.100" spellcheck="false"
             onblur={saveIranDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
         <div class="setting">
@@ -620,7 +543,7 @@
       <div class="group">
         <label class="setting col">
           <span class="label"><span class="title">{t.dns}</span><span class="hint">{t.dnsHint}</span></span>
-          <input type="text" bind:value={dnsText} placeholder={t.dnsDefault} spellcheck="false"
+          <input type="text" dir="ltr" bind:value={dnsText} placeholder={t.dnsDefault} spellcheck="false"
             onblur={saveDNS} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
       </div>
@@ -644,7 +567,7 @@
       <button class="iconbtn" onclick={openLogs} aria-label={t.refresh} title={t.refresh}>{@render icon('refresh', 18)}</button>
       <button class="iconbtn" onclick={() => copy(logLines.join('\n'))} aria-label={t.copy} title={t.copy}>{@render icon('copy', 18)}</button>
     </header>
-    <div class="logs" bind:this={logBox}>
+    <div class="logs" dir="ltr" bind:this={logBox}>
       {#if !logLines.length}<p class="none">{t.logsEmpty}</p>{/if}
       {#each logLines as line, i (i)}
         <p class:warn={/\bWARN\b/.test(line)} class:bad={/\bERROR\b/.test(line)}>{line}</p>
@@ -654,7 +577,7 @@
 
   {#if toast}
     <div class="toast {toast.kind}" role={toast.kind === 'error' ? 'alert' : 'status'}>
-      <span>{toast.text}</span>
+      <span dir="auto">{toast.text}</span>
       <button class="iconbtn sm" onclick={() => (toast = null)} aria-label={t.dismiss}>{@render icon('x', 15)}</button>
     </div>
   {/if}
@@ -670,6 +593,8 @@
   }
 
   .ic { flex: none; display: block; }
+  :global([dir="rtl"]) .flip { transform: scaleX(-1); }
+  .seg { margin-top: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   /* Header */
@@ -719,7 +644,8 @@
     flex: none;
     background: var(--surface);
     border-radius: 18px;
-    padding: 18px 18px 18px 20px;
+    padding: 18px;
+    padding-inline-start: 20px;
     box-shadow: var(--shadow);
     overflow: hidden;
     transition: background 0.4s ease, color 0.4s ease;
@@ -879,7 +805,8 @@
     min-height: 0;
     overflow-y: auto;
     margin-inline: -16px;
-    padding: 2px 6px 20px 16px;
+    padding: 2px 0 20px;
+    padding-inline: 16px 6px;
     scrollbar-gutter: stable;
   }
 
@@ -899,7 +826,8 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 0 0 6px 4px;
+    padding: 0 0 6px;
+    padding-inline-start: 4px;
   }
   .group-head .label { flex: 1; min-width: 0; }
   .group-head h3 {
@@ -1198,7 +1126,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 6px 6px 14px;
+    padding: 6px;
+    padding-inline-start: 14px;
     border-radius: 12px;
     background: var(--toast);
     color: var(--toast-ink);
