@@ -77,6 +77,27 @@ Next, roughly in order:
    itself, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
    Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon.
 
+## Auto-update (built 2026-12-05)
+
+`internal/update`. The service checks once a day (first 2 min after start) by fetching
+`github.com/<Repo>/releases/latest/download/SHA256SUMS.txt`; the redirect names the latest tag, so
+no GitHub API call or rate limit. `SHA256SUMS.txt.sig` must be an Ed25519 signature by the key in
+`update.PublicKey`; the file for this computer must match its line in the list. Downloads go to
+`<data>/updates`; the window shows "Pingo X is ready · Update" (tray: "Update to Pingo X";
+`pingoctl update [install]`). Installing: Windows runs `PingoSetup.exe /S /updater` detached (the
+installer stops the service with the upgrade marker; the new service starts the tray in the
+console user's session with WTSQueryUserToken, since an installer run as SYSTEM cannot); Linux
+hands the package to apt/dnf/zypper/pacman in a transient systemd unit (`pingo-update`). The
+.tar.gz install is only told about new versions. `PINGO_UPDATE_URL` in the service's environment
+points at a test server laid out like github.com (signatures still checked).
+
+Release signing: CI signs `SHA256SUMS.txt` with `scripts/signsums` and the secret
+`PINGO_UPDATE_KEY` (base64 32-byte Ed25519 seed). The maintainer keeps the key outside the
+repository; losing it means installed copies can no longer verify updates (a new key needs a
+release that installed copies already trust, or a manual reinstall). Tested on Linux 2026-12-05:
+0.1.1 found, downloaded, verified and installed 0.1.2 while connected; back connected in 4 s.
+Not yet tested on Windows.
+
 ## Linux port (built and tested 2026-12-05)
 
 Same programs, same code; only the platform layer differs:

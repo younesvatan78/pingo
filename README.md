@@ -37,6 +37,8 @@ service and 4 MB for the tray icon.
   Iranian domains and IP ranges ([Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules))
   and Iranian DNS for Iranian names.
 - **Fastest server** at connect time, and an optional switch to a working server if yours stops.
+- **Updates** with one click: Pingo downloads new versions in the background and checks their
+  signature; you choose when to install. The VPN reconnects by itself afterwards.
 - **Kill switch** (optional): if the connection drops, nothing gets out until Pingo reconnects,
   even after a crash or a restart.
 - **Survives** sleep, Wi-Fi changes and switching between Wi-Fi and Ethernet.
@@ -149,6 +151,10 @@ It connects only to these places, for these reasons:
   computer's own DNS servers, then 1.1.1.1 and 8.8.8.8.
 - **The Iran site list**, only if you use Iran direct: downloaded from GitHub
   (`raw.githubusercontent.com`) or jsDelivr (`cdn.jsdelivr.net`) and refreshed every few days.
+- **Updates**: once a day, Pingo checks GitHub (`github.com`, the release download links of
+  this repository) for a newer version and downloads it in the background. It installs only
+  files whose checksum is in a list signed with Pingo's release key, and only when you click
+  Update.
 - **Microsoft**, only during installation and only if the WebView2 Runtime is missing: the
   installer runs Microsoft's WebView2 bootstrapper, which downloads the runtime.
 

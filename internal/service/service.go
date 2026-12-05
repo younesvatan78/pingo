@@ -24,6 +24,8 @@ import (
 	"pingo/internal/killswitch"
 	"pingo/internal/store"
 	"pingo/internal/subscription"
+	"pingo/internal/update"
+	"pingo/internal/version"
 )
 
 // UpgradeMarker, in the data folder, tells the next start that the service was stopped
@@ -63,6 +65,11 @@ type Service struct {
 	wantOn      atomic.Bool
 	blocking    atomic.Bool
 	lastAttempt atomic.Int64 // unix seconds of the last automatic reconnect attempt
+
+	checkMu sync.Mutex // one update check at a time
+	updMu   sync.Mutex
+	upd     *update.Release // a newer version, once found; Ready once downloaded
+	updDir  string
 }
 
 // State is what the window renders: the tunnel status plus servers, subscriptions, settings.
@@ -72,6 +79,8 @@ type State struct {
 	Rules  time.Time     `json:"rulesUpdatedAt"` // Iran rules download time; zero if none yet
 	// Blocking: the kill switch is holding internet access until Pingo reconnects.
 	Blocking bool `json:"blocking"`
+	// Update: a newer Pingo, if one was found.
+	Update *update.Release `json:"update,omitempty"`
 }
 
 func New(dataDir string, log *slog.Logger) (*Service, error) {
@@ -80,7 +89,8 @@ func New(dataDir string, log *slog.Logger) (*Service, error) {
 		return nil, fmt.Errorf("open data: %w", err)
 	}
 	s := &Service{log: log, store: st, api: api.NewServer(), dataDir: dataDir,
-		geoDir: filepath.Join(dataDir, "geo"), logPath: filepath.Join(dataDir, "logs", "service.log")}
+		geoDir: filepath.Join(dataDir, "geo"), logPath: filepath.Join(dataDir, "logs", "service.log"),
+		updDir: filepath.Join(dataDir, "updates")}
 	// xray looks up geosite.dat / geoip.dat here.
 	os.Setenv("xray.location.asset", s.geoDir)
 	s.eng = engine.New(log, func(es engine.Status) { s.api.Publish("status", es) })
@@ -98,6 +108,7 @@ func (s *Service) Run(ctx context.Context) error {
 	go s.statsLoop(ctx)
 	go s.subscriptionLoop(ctx)
 	go s.healthLoop(ctx)
+	go s.updateLoop(ctx)
 
 	// A marker that exists only while the service runs: finding it at start means the last
 	// run crashed. Then reconnect if it was connected, whatever the start-up setting says:
@@ -113,6 +124,9 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	os.WriteFile(marker, nil, 0o600)
 	defer os.Remove(marker)
+	if upgraded {
+		update.RestoreUserApps() // the installer closed the tray to replace it
+	}
 
 	// With the kill switch on, being connected at shutdown means "stay connected": the
 	// filters are still in place, so reconnect rather than leave the computer offline.
@@ -145,8 +159,70 @@ func (s *Service) Run(ctx context.Context) error {
 }
 
 func (s *Service) state() State {
+	s.updMu.Lock()
+	upd := s.upd
+	s.updMu.Unlock()
 	return State{Status: s.eng.Status(), Data: s.store.Snapshot(), Rules: geo.UpdatedAt(s.geoDir),
-		Blocking: s.blocking.Load() && s.eng.Status().State != engine.Connected}
+		Blocking: s.blocking.Load() && s.eng.Status().State != engine.Connected, Update: upd}
+}
+
+const (
+	updateFirstCheck = 2 * time.Minute // not during start-up
+	updateEvery      = 24 * time.Hour
+)
+
+// updateLoop looks for a newer Pingo once a day and downloads it in the background, so the
+// window can offer a one-click update. Installing waits for the user.
+func (s *Service) updateLoop(ctx context.Context) {
+	if !strings.Contains(version.Version, ".") {
+		return // development build
+	}
+	t := time.NewTimer(updateFirstCheck)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if err := s.checkUpdate(ctx); err != nil {
+			s.log.Warn("update check failed", "err", err)
+			t.Reset(time.Hour)
+			continue
+		}
+		t.Reset(updateEvery)
+	}
+}
+
+func (s *Service) checkUpdate(ctx context.Context) error {
+	s.checkMu.Lock()
+	defer s.checkMu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	ch := update.New(&http.Client{Timeout: 5 * time.Minute})
+	r, err := ch.Check(ctx, version.Version, update.Kind())
+	if err != nil {
+		return err
+	}
+	if r == nil {
+		update.Clean(s.updDir, "")
+		return nil
+	}
+	if r.Asset != "" {
+		if err := ch.Download(ctx, r, s.updDir); err != nil {
+			return fmt.Errorf("download %s: %w", r.Asset, err)
+		}
+		update.Clean(s.updDir, r.Asset)
+	}
+	s.updMu.Lock()
+	changed := s.upd == nil || s.upd.Version != r.Version || s.upd.Ready != r.Ready
+	s.upd = r
+	s.updMu.Unlock()
+	if changed {
+		s.log.Info("update available", "version", r.Version, "ready", r.Ready)
+		s.api.Publish("state", s.state())
+	}
+	return nil
 }
 
 func (s *Service) publishData() { s.api.Publish("data", s.store.Snapshot()) }
@@ -627,6 +703,19 @@ func (s *Service) testLatency(ctx context.Context, ids []string) error {
 func (s *Service) routes() {
 	h := s.api.Handle
 	h("state", func(context.Context, json.RawMessage) (any, error) { return s.state(), nil })
+	h("checkUpdate", func(ctx context.Context, _ json.RawMessage) (any, error) {
+		return nil, s.checkUpdate(ctx)
+	})
+	h("installUpdate", func(context.Context, json.RawMessage) (any, error) {
+		s.updMu.Lock()
+		r := s.upd
+		s.updMu.Unlock()
+		if r == nil || !r.Ready {
+			return nil, errors.New("no update is ready to install")
+		}
+		s.log.Info("installing update", "version", r.Version)
+		return nil, update.Install(r.Path())
+	})
 	h("connect", func(ctx context.Context, p json.RawMessage) (any, error) {
 		var a struct{ ID string }
 		json.Unmarshal(p, &a)

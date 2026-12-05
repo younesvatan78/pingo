@@ -124,6 +124,10 @@ jobs:
     needs: [windows, linux]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - uses: actions/download-artifact@v7
         with:
           path: build
@@ -136,6 +140,18 @@ jobs:
           sha256sum "PingoSetup-$VERSION.exe" Pingo.exe pingo-service.exe pingo-tray.exe pingoctl.exe \
             pingo_*.deb pingo-*.rpm pingo-*.pkg.tar.zst pingo-*-linux-*.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      # Pingo's updater installs only files listed in a checksum list signed with this key
+      # (the public half is in internal/update/update.go). Without the secret the release
+      # is published unsigned, and installed copies will not offer it as an update.
+      - name: Sign the checksum list
+        env:
+          PINGO_UPDATE_KEY: ${{ secrets.PINGO_UPDATE_KEY }}
+        run: |
+          if [ -n "$PINGO_UPDATE_KEY" ]; then
+            go run scripts/signsums/main.go build/SHA256SUMS.txt
+          else
+            echo "::warning::PINGO_UPDATE_KEY is not set: installed copies will not update to this release"
+          fi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,4 +160,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --title "Pingo $VERSION" --generate-notes \
             "PingoSetup-$VERSION.exe" pingo_*.deb pingo-*.rpm pingo-*.pkg.tar.zst \
-            pingo-*-linux-*.tar.gz SHA256SUMS.txt
+            pingo-*-linux-*.tar.gz SHA256SUMS.txt $(ls SHA256SUMS.txt.sig 2>/dev/null)

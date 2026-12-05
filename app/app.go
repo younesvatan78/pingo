@@ -192,5 +192,12 @@ func (a *App) SetKillSwitch(on bool) error {
 	return a.call(10*time.Second, "updateSettings", map[string]any{"killSwitch": on}, nil)
 }
 
+// InstallUpdate installs the downloaded update. The service restarts during it, so the
+// call may end with the connection dropping; that is expected.
+func (a *App) InstallUpdate() error { return a.call(30*time.Second, "installUpdate", nil, nil) }
+
+// CheckUpdate looks for a newer Pingo now (and downloads it).
+func (a *App) CheckUpdate() error { return a.call(10*time.Minute, "checkUpdate", nil, nil) }
+
 // Version is the Pingo version this window was built as.
 func (a *App) Version() string { return version.Version }

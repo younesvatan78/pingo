@@ -4,11 +4,15 @@ import {json} from '../models';
 
 export function Add(arg1:string):Promise<string>;
 
+export function CheckUpdate():Promise<void>;
+
 export function Connect(arg1:string):Promise<void>;
 
 export function Delete(arg1:string):Promise<void>;
 
 export function Disconnect():Promise<void>;
+
+export function InstallUpdate():Promise<void>;
 
 export function Logs():Promise<Array<string>>;
 

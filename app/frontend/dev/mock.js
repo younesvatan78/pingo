@@ -39,12 +39,18 @@ if (scen === 'error') status = { state: 'disconnected', error: 'Could not reach 
 const handlers = {}
 const emit = (ev, d) => (handlers[ev] || []).forEach((f) => f(d))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const state = () => ({ status, data: structuredClone(data), rulesUpdatedAt: iso(2 * day), blocking: scen === 'blocking' })
+// upd=ready: an update downloaded and ready; upd=manual: one the user must download.
+const updQ = q.get('upd')
+let update = updQ ? { version: '0.2.0', page: 'https://example.com/releases/tag/v0.2.0',
+  asset: updQ === 'ready' ? 'PingoSetup-0.2.0.exe' : '', ready: updQ === 'ready' } : null
+const state = () => ({ status, data: structuredClone(data), rulesUpdatedAt: iso(2 * day), blocking: scen === 'blocking', update })
 const setS = (k) => async (v) => { data.settings[k] = v; emit('data', structuredClone(data)) }
 
 window.go = { main: { App: {
   State: async () => { if (scen === 'nosvc') throw new Error('no service'); return state() },
   Version: async () => '0.1.0',
+  InstallUpdate: async () => { await wait(1500); throw new Error('EOF') },
+  CheckUpdate: async () => { await wait(800) },
   Connect: async (id) => {
     const s = data.servers.find((x) => x.id === id)
     status = { state: 'connecting', profile: s?.profile.name || 'Fastest' }; emit('status', status)

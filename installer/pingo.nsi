@@ -173,8 +173,13 @@ Section "Pingo" SecMain
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKLM "${UNINST_KEY}" "EstimatedSize" "$0"
 
-  ; Silent installs (updates) bring the tray back without asking.
+  ; Silent installs bring the tray back without asking. Pingo's own updater (/updater) runs
+  ; as SYSTEM, so the service starts the tray in the user's session instead.
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/updater" $R1
   ${If} ${Silent}
+  ${AndIf} ${Errors}
     Exec '"$WINDIR\explorer.exe" "$INSTDIR\pingo-tray.exe"'
   ${EndIf}
 SectionEnd

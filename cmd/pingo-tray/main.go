@@ -93,6 +93,10 @@ type tray struct {
 	iconOff  []byte
 	iconWait []byte
 
+	updItem  *systray.MenuItem
+	updReady string // version of a downloaded update, "" if none
+	updShown string
+
 	// Live speed for the hover summary, from the once-a-second counters.
 	last     status
 	lastAt   time.Time
@@ -122,12 +126,14 @@ func (t *tray) ready() {
 	t.subWarn.Disable()
 	t.subWarn.Hide()
 	t.toggle = systray.AddMenuItem("Connect", "")
+	t.updItem = systray.AddMenuItem("", "Installs the new version; the VPN reconnects by itself")
+	t.updItem.Hide()
 	systray.AddSeparator()
 	t.global = systray.AddMenuItemCheckbox("All traffic through Pingo", "", true)
 	t.bypass = systray.AddMenuItemCheckbox("Iranian sites direct", "", false)
 	systray.AddSeparator()
 	t.open = systray.AddMenuItem("Open Pingo", "")
-	t.quit = systray.AddMenuItem("Hide this icon", "Pingo stays connected; open Pingo from the Start menu to get the icon back")
+	t.quit = systray.AddMenuItem("Hide this icon", "Pingo stays connected; open Pingo from your apps menu to get the icon back")
 
 	go t.clicks()
 	go t.watch()
@@ -149,6 +155,10 @@ func (t *tray) clicks() {
 			go call("updateSettings", map[string]any{"mode": "global"})
 		case <-t.bypass.ClickedCh:
 			go call("updateSettings", map[string]any{"mode": "bypass-iran"})
+		case <-t.updItem.ClickedCh:
+			t.updItem.Disable()
+			t.updItem.SetTitle("Updating…")
+			go call("installUpdate", nil)
 		case <-t.open.ClickedCh:
 			openWindow()
 		case <-t.quit.ClickedCh:
@@ -176,9 +186,17 @@ func (t *tray) watch() {
 					Status   status  `json:"status"`
 					Data     svcData `json:"data"`
 					Blocking bool    `json:"blocking"`
+					Update   *struct {
+						Version string `json:"version"`
+						Ready   bool   `json:"ready"`
+					} `json:"update"`
 				}
 				if json.Unmarshal(data, &s) == nil {
-					t.update(func() { t.st, t.data, t.blocking = s.Status, s.Data, s.Blocking })
+					ready := ""
+					if s.Update != nil && s.Update.Ready {
+						ready = s.Update.Version
+					}
+					t.update(func() { t.st, t.data, t.blocking, t.updReady = s.Status, s.Data, s.Blocking, ready })
 				}
 			case "status":
 				var s status
@@ -237,6 +255,17 @@ func (t *tray) update(f func()) {
 	systray.SetTooltip(fitTip(tip))
 	t.head.SetTitle(head)
 	t.toggle.SetTitle(toggle)
+	if t.updReady != "" && t.service {
+		if t.updShown != t.updReady {
+			t.updShown = t.updReady
+			t.updItem.SetTitle("Update to Pingo " + t.updReady)
+			t.updItem.Enable()
+		}
+		t.updItem.Show()
+	} else {
+		t.updShown = ""
+		t.updItem.Hide()
+	}
 	if w := t.data.subWarning(); w != "" {
 		t.subWarn.SetTitle(w)
 		t.subWarn.Show()

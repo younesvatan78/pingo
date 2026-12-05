@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import * as Pingo from '../wailsjs/go/main/App.js'
-  import { EventsOn, ClipboardGetText, ClipboardSetText } from '../wailsjs/runtime/runtime.js'
+  import { EventsOn, ClipboardGetText, ClipboardSetText, BrowserOpenURL } from '../wailsjs/runtime/runtime.js'
   import { en, fa, toFa } from './i18n.js'
 
   // Language: the user's choice, else Persian when Windows is set to Persian.
@@ -31,6 +31,8 @@
   let iranDnsText = $state('')
   let rules = $state('')          // Iran rules download time (ISO), '' if none
   let blocking = $state(false)    // the kill switch is holding traffic
+  let upd = $state(globalThis.__previewUpdate || null)  // a newer Pingo: { version, page, asset, ready }
+  let updating = $state(false)
   let logLines = $state([])
   let appVersion = $state('')
   let rate = $state({ up: 0, down: 0 })
@@ -66,6 +68,7 @@
     if (s.data) data = s.data
     if ('rulesUpdatedAt' in s) rules = s.rulesUpdatedAt
     if ('blocking' in s) blocking = s.blocking
+    if (s.status) upd = s.update || null // a full state: no field means no update
   }
 
   // Live speed from the once-a-second counters, smoothed so the numbers don't jitter.
@@ -119,6 +122,25 @@
     toast = { text, kind }
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => (toast = null), kind === 'error' ? 9000 : 3000)
+  }
+
+  async function installUpdate() {
+    updating = true
+    try {
+      await Pingo.InstallUpdate()
+    } catch (e) {
+      // The service stops while the update installs, which can cut this call short.
+      if (!String(e).match(/EOF|closed|reset|broken pipe/i)) { updating = false; say(String(e), 'error') }
+    }
+  }
+
+  async function checkUpdate() {
+    await run(async () => {
+      await Pingo.CheckUpdate()
+      const s = await Pingo.State()
+      apply(typeof s === 'string' ? JSON.parse(s) : s)
+      if (!upd) say(t.upToDate)
+    }, 'update')
   }
 
   async function run(fn, key = '') {
@@ -350,6 +372,17 @@
       <button class="iconbtn" onclick={openSettings} aria-label={t.settings} title={t.settings}>{@render icon('settings', 20)}</button>
     </header>
 
+    {#if upd && (upd.ready || !upd.asset)}
+      <div class="update" role="status">
+        <span dir="auto">{updating ? t.updating : upd.ready ? t.updateReady(upd.version) : t.updateOut(upd.version)}</span>
+        {#if upd.ready}
+          <button class="chip strong" disabled={updating} onclick={installUpdate}>{t.updateNow}</button>
+        {:else}
+          <button class="chip strong" onclick={() => BrowserOpenURL(upd.page)}>{t.updateDownload}</button>
+        {/if}
+      </div>
+    {/if}
+
     <!-- The status card: the one bold thing in the window. -->
     <section class="card {card}" aria-live="polite">
       <div class="headline">
@@ -556,6 +589,7 @@
         </button>
         <div class="setting">
           <span class="label"><span class="title">{t.version(appVersion)}</span><span class="hint">{t.license}</span></span>
+          <button class="chip" disabled={busy === 'update'} onclick={checkUpdate}>{busy === 'update' ? t.checking : t.checkUpdates}</button>
         </div>
       </div>
     </section>
@@ -797,6 +831,13 @@
   }
   .chip:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
   .chip.strong { color: var(--lapis); background: var(--lapis-soft); box-shadow: none; }
+  .update {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 0 0 10px; padding: 8px 8px 8px 14px; padding-inline: 14px 8px;
+    border-radius: 14px; background: var(--lapis-soft); color: var(--lapis);
+    font-weight: 600; font-size: 13.5px;
+  }
+  .update .chip.strong { background: var(--surface, #fff); }
   .chip.strong:hover { color: var(--lapis); filter: brightness(0.97); }
   .chip:disabled { opacity: 0.75; }
 

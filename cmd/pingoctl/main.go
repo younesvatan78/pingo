@@ -8,6 +8,8 @@
 //	pingoctl set mux=on|off autoconnect=on|off doh=<url> mode=global|bypass-iran
 //	            autoswitch=on|off irandns=<ip,ip>
 //	pingoctl logs                   pingoctl update-rules
+//	pingoctl update                 check for a newer Pingo (and download it)
+//	pingoctl update install         install the downloaded update
 //	pingoctl watch                  (stream live events)
 package main
 
@@ -47,7 +49,7 @@ func main() {
 	if len(os.Args) < 2 {
 		usage()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	conn, err := api.Dial(ctx)
 	if err != nil {
@@ -122,6 +124,30 @@ func main() {
 		var lines []string
 		check(cl.Call(ctx, "logs", nil, &lines))
 		fmt.Println(strings.Join(lines, "\n"))
+	case "update":
+		if arg(0) == "install" {
+			check(cl.Call(ctx, "installUpdate", nil, nil))
+			fmt.Println("installing; the service restarts and reconnects")
+			return
+		}
+		check(cl.Call(ctx, "checkUpdate", nil, nil))
+		var st struct {
+			Update *struct {
+				Version string `json:"version"`
+				Asset   string `json:"asset"`
+				Ready   bool   `json:"ready"`
+				Page    string `json:"page"`
+			} `json:"update"`
+		}
+		check(cl.Call(ctx, "state", nil, &st))
+		switch u := st.Update; {
+		case u == nil:
+			fmt.Println("Pingo is up to date")
+		case u.Ready:
+			fmt.Printf("Pingo %s is downloaded; install it with: pingoctl update install\n", u.Version)
+		default:
+			fmt.Printf("Pingo %s is out: %s\n", u.Version, u.Page)
+		}
 	case "update-rules":
 		check(cl.Call(ctx, "updateRules", nil, nil))
 		fmt.Println("Iran rules updated")
@@ -203,6 +229,6 @@ func fail(err error) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: pingoctl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch")
+	fmt.Fprintln(os.Stderr, "usage: pingoctl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch | logs | update-rules | update [install]")
 	os.Exit(2)
 }
