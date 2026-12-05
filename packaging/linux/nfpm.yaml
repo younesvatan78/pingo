@@ -1,0 +1,81 @@
+# nfpm config for the .deb, .rpm and Arch packages. Paths are relative to the repository
+# root; scripts/package-linux.sh runs nfpm there with VERSION and ARCH set.
+name: pingo
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: 1
+section: net
+priority: optional
+maintainer: Pingo contributors <https://github.com/younesvatan78/pingo>
+description: |
+  Free, open-source Xray VPN client.
+  Pingo routes the whole computer through VLESS, VMess, Trojan, Shadowsocks, Hysteria2
+  or WireGuard servers and subscriptions, with DNS kept inside the tunnel, an optional
+  kill switch and direct routing for Iranian sites.
+vendor: Pingo contributors
+homepage: https://github.com/younesvatan78/pingo
+license: GPL-3.0-only
+
+contents:
+  - src: build/linux/pingo
+    dst: /usr/bin/pingo
+    file_info: {mode: 0755}
+  - src: build/linux/pingo-service
+    dst: /usr/bin/pingo-service
+    file_info: {mode: 0755}
+  - src: build/linux/pingo-tray
+    dst: /usr/bin/pingo-tray
+    file_info: {mode: 0755}
+  - src: build/linux/pingoctl
+    dst: /usr/bin/pingoctl
+    file_info: {mode: 0755}
+  - src: packaging/linux/pingo.service
+    dst: /usr/lib/systemd/system/pingo.service
+  - src: packaging/linux/pingo.desktop
+    dst: /usr/share/applications/pingo.desktop
+  - src: packaging/linux/pingo-tray.desktop
+    dst: /etc/xdg/autostart/pingo-tray.desktop
+  - src: LICENSE
+    dst: /usr/share/licenses/pingo/LICENSE
+  - src: packaging/linux/icons/pingo-32.png
+    dst: /usr/share/icons/hicolor/32x32/apps/pingo.png
+  - src: packaging/linux/icons/pingo-48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/pingo.png
+  - src: packaging/linux/icons/pingo-64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/pingo.png
+  - src: packaging/linux/icons/pingo-128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/pingo.png
+  - src: packaging/linux/icons/pingo-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/pingo.png
+  - src: packaging/linux/icons/pingo-512.png
+    dst: /usr/share/icons/hicolor/512x512/apps/pingo.png
+
+scripts:
+  postinstall: packaging/linux/postinstall.sh
+  preremove: packaging/linux/preremove.sh
+  postremove: packaging/linux/postremove.sh
+
+overrides:
+  deb:
+    depends:
+      - libgtk-3-0t64 | libgtk-3-0
+      - libwebkit2gtk-4.1-0
+    recommends:
+      - nftables
+  rpm:
+    depends:
+      - gtk3
+      - webkit2gtk4.1
+    recommends:
+      - nftables
+  archlinux:
+    depends:
+      - gtk3
+      - webkit2gtk-4.1
+    suggests:
+      - nftables
+
+archlinux:
+  scripts:
+    postupgrade: packaging/linux/postinstall.sh

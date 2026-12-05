@@ -373,14 +373,14 @@ func call(method string, params any) {
 	cl.Call(ctx, method, params, nil)
 }
 
-// openWindow starts Pingo.exe from the tray's own folder; the window's single-instance
-// lock brings an already open window to the front instead.
+// openWindow starts the window (Pingo.exe, or pingo on Linux) from the tray's own folder;
+// the window's single-instance lock brings an already open window to the front instead.
 func openWindow() {
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
-	cmd := exec.Command(filepath.Join(filepath.Dir(exe), "Pingo.exe"))
+	cmd := exec.Command(filepath.Join(filepath.Dir(exe), windowExe))
 	if cmd.Start() == nil {
 		go cmd.Wait()
 	}

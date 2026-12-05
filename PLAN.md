@@ -60,21 +60,55 @@ Later: Clash YAML subs, per-app routing, server chaining, app auto-update.
 
 Builds are cross-compiled from Linux; tunnel behaviour must be tested on a real Windows box or VM.
 
-## Status and next steps (2026-12-04)
+## Status and next steps (2026-12-05)
 
-All six milestones are done; v0.1.0 has not been tagged or released yet.
+v0.1.0 (Windows) is released. SignPath Foundation turned the signing application down
+(2026-12-05): they sign projects that already have users and some activity, not new ones.
+Reapply once Pingo has downloads, stars and issues.
 
 Next, roughly in order:
-1. **Code signing**: see "Code signing (SignPath Foundation)" below; `release.yml` is ready and
-   signs once the SignPath variables are set.
-2. **First release**: `git tag v0.1.0 && git push origin v0.1.0` (release.yml builds and publishes
-   `PingoSetup-<version>.exe` and `SHA256SUMS.txt`). The release workflow has not run yet.
+1. **Linux port**: built and tested on Ubuntu 26.04; ships with the next release. See "Linux port" below.
+2. **Code signing**: refused for now (see above). `release.yml` still signs automatically once
+   the SignPath variables are set, so nothing changes in the code when it is approved later.
 3. **Open checks**: SS-2022 at runtime (no link tested yet); failover against a server that really
    dies (Windows Firewall cannot simulate it under sing-tun's WFP filters); a few days of use with
    the old garbage collector to confirm the crash is gone (`%ProgramData%\Pingo\logs\crash.log`).
 4. **Ideas not started**: `pingo://` links to add a subscription in one click, auto-update of Pingo
    itself, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
    Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon.
+
+## Linux port (built and tested 2026-12-05)
+
+Same programs, same code; only the platform layer differs:
+
+| | Windows | Linux |
+|---|---|---|
+| Service | Windows service, LocalSystem | systemd `pingo.service`, root (`cmd/pingo-service/service_linux.go`) |
+| Data | `%ProgramData%\Pingo` | `/var/lib/pingo` |
+| Window/tray talk to it over | named pipe `\\.\pipe\pingo` | `/run/pingo.sock`, mode 0666 (any local user, like the pipe) |
+| Tunnel | Wintun adapter `Pingo`, 172.18.0.1/30 | TUN `pingo`, 198.18.0.1/30 (172.17+ belong to Docker); sing-tun auto-route = policy routing (table 2022), strict route, DNS hijack, resolvectl when present |
+| Kill switch | persistent WFP filters | nftables table `inet pingo_killswitch` (output chain; the service is allowed by its cgroup v2 path, else `meta skuid 0`). Survives a crash, not a reboot: the service re-adds it at start before reconnecting |
+| Own DNS servers | GetAdaptersAddresses | `/run/systemd/resolve/resolv.conf`, else `/etc/resolv.conf` |
+| Tray | Win32 | StatusNotifierItem over D-Bus (fyne systray); GNOME needs the AppIndicator extension; single instance = flock on `$XDG_RUNTIME_DIR/pingo-tray.lock` |
+| Window | WebView2 | WebKitGTK 4.1 (`-tags webkit2_41`), the only dynamically linked binary (glibc ≥ 2.34) |
+| Install | NSIS | nfpm: .deb, .rpm, Arch .pkg.tar.zst; plus .tar.gz with `install.sh` (/usr/local) |
+
+Build: `scripts/build-linux-docker.sh` (Ubuntu 22.04 image `packaging/linux/builder.Dockerfile`;
+Go comes from the module proxy because the go.dev download link answered 404). Package hooks
+in `packaging/linux/`: upgrades restart the service from post-install only, because rpm runs the
+old package's removal scripts after the new package's post-install.
+
+Tested on Ubuntu 26.04 (GNOME 50, Wayland) in a VM, all passed: .deb install, service at boot,
+window and tray, subscription, connect, no DNS packets outside the tunnel, LAN reachable while
+connected, Iran direct (Iranian traffic seen direct on the physical NIC), kill switch through
+`kill -9` and through a reboot, network unplugged 5 s, upgrade in place, purge. Two bugs found and
+fixed: the window was blank without GPU acceleration (`app/env_linux.go` sets
+`WEBKIT_DISABLE_DMABUF_RENDERER=1`), and LAN traffic went into the tunnel (Linux checks sing-tun's
+table before the main one, so private ranges are excluded: `lanPrefixes` in
+`internal/engine/addr_other.go`). DNS stays in the tunnel because sing-tun points
+systemd-resolved at it (`~.` domain on the `pingo` link); a program that sends DNS straight to
+a LAN resolver, bypassing resolved, would not be covered. Not yet tested: Fedora (.rpm, firewalld,
+SELinux), Arch, KDE, suspend and resume.
 
 ## macOS port (planned, not started)
 

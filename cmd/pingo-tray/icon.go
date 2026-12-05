@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"runtime"
 )
 
 // Tray icons are drawn at start-up rather than shipped as files: a ring for "off", a
@@ -62,10 +63,14 @@ func ring(col color.NRGBA) *image.NRGBA {
 	return paint(func(x, y int) float64 { return cover(x, y, 14) - cover(x, y, 9.5) }, col)
 }
 
-// ico wraps a PNG in an ICO container (supported by Windows since Vista).
+// ico wraps a PNG in an ICO container (supported by Windows since Vista). Linux tray hosts
+// take the PNG itself.
 func ico(img image.Image) []byte {
 	var p bytes.Buffer
 	png.Encode(&p, img)
+	if runtime.GOOS != "windows" {
+		return p.Bytes()
+	}
 	var b bytes.Buffer
 	binary.Write(&b, binary.LittleEndian, struct{ Reserved, Type, Count uint16 }{0, 1, 1})
 	binary.Write(&b, binary.LittleEndian, struct {

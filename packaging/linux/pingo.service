@@ -1,0 +1,14 @@
+[Unit]
+Description=Pingo VPN
+Documentation=https://github.com/younesvatan78/pingo
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/pingo-service
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

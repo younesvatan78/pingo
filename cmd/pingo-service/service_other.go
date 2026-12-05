@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package main
 
@@ -11,7 +11,7 @@ import (
 )
 
 // Non-Windows builds exist only so the code compiles and the API can be exercised in
-// development; the tunnel itself is Windows-only.
+// development; the tunnel runs only on Windows and Linux.
 
 func isService() bool     { return false }
 func runAsService() error { return errors.New("not supported on this OS") }

@@ -235,6 +235,7 @@ func Disable() error { return inTransaction(removeAll) }
 // Options are the addresses that keep working while the kill switch blocks.
 type Options struct {
 	ServiceExe string         // the Pingo service; it alone may reach the internet directly
+	Interface  string         // unused on Windows: traffic is matched by its source address
 	TunnelV4   netip.Prefix   // traffic sourced from the tunnel's addresses is allowed
 	TunnelV6   netip.Prefix   //
 	AllowLAN   bool           // private, link-local and multicast ranges, plus DHCP

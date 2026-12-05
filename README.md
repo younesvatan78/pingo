@@ -45,6 +45,8 @@ service and 4 MB for the tray icon.
 
 ## Install
 
+### Windows
+
 Download `PingoSetup-<version>.exe` from the
 [latest release](https://github.com/younesvatan78/pingo/releases/latest) and run it. It needs 64-bit Windows
 10 or 11. The installer adds the Pingo service, a Start menu shortcut and the tray icon, which
@@ -53,6 +55,23 @@ servers.
 
 Releases are not code-signed yet, so Windows may show "Windows protected your PC" when you run
 the installer: click **More info**, then **Run anyway**.
+
+### Linux
+
+Download the package for your distribution from the releases page (64-bit, with systemd; the
+window needs glibc 2.34 or newer, so Ubuntu 22.04, Debian 12, Fedora 35 or later):
+
+| Distribution | File | Install with |
+|---|---|---|
+| Ubuntu, Debian, Mint, Pop!_OS | `pingo_<version>-1_amd64.deb` | `sudo apt install ./pingo_<version>-1_amd64.deb` |
+| Fedora, RHEL, openSUSE | `pingo-<version>-1.x86_64.rpm` | `sudo dnf install ./pingo-<version>-1.x86_64.rpm` (openSUSE: `sudo zypper install`) |
+| Arch, Manjaro, EndeavourOS | `pingo-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U pingo-<version>-1-x86_64.pkg.tar.zst` |
+| Anything else | `pingo-<version>-linux-amd64.tar.gz` | unpack, then `sudo ./install.sh` |
+
+Pingo then appears in your applications menu, and its service starts with the computer. The
+tray icon starts at sign-in; on GNOME it needs the AppIndicator extension (Ubuntu has it
+already). The kill switch uses nftables. Remove Pingo with your package manager (or
+`sudo ./install.sh --uninstall`); your servers stay in `/var/lib/pingo` until you delete it.
 
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`. Releases are built from tags by
 GitHub Actions, so anyone can check that a published file matches the source.
@@ -85,14 +104,15 @@ servers or a subscription from a provider.
 
 | Part | What it does |
 |---|---|
-| `pingo-service.exe` | A Windows service running as SYSTEM. It runs Xray and the tunnel adapter (Wintun, through sing-tun) and keeps the kill switch filters. It answers the window and the tray over the named pipe `\\.\pipe\pingo`. |
+| `pingo-service.exe` | A Windows service running as SYSTEM (on Linux, a systemd service running as root). It runs Xray and the tunnel adapter (Wintun on Windows, through sing-tun) and keeps the kill switch filters (WFP on Windows, nftables on Linux). It answers the window and the tray over the named pipe `\\.\pipe\pingo` (on Linux, the socket `/run/pingo.sock`). |
 | `Pingo.exe` | The window (Wails + Svelte, using WebView2). It starts only when opened; closing it does not disconnect. |
 | `pingo-tray.exe` | The notification-area icon: connect, disconnect, route mode, open Pingo. |
 | `pingoctl.exe` | A command-line client for the service (`pingoctl status`, `pingoctl connect`, ...). |
 
-Data lives in `%ProgramData%\Pingo` (servers, settings, the Iran rules, logs).
-`pingo-service killswitch-off`, run as administrator, removes the kill switch filters in an
-emergency.
+Data lives in `%ProgramData%\Pingo` on Windows and `/var/lib/pingo` on Linux (servers,
+settings, the Iran rules, logs). `pingo-service killswitch-off`, run as administrator (or with
+sudo), removes the kill switch filters in an emergency. On Linux the programs drop the `.exe`,
+and the window is `pingo`.
 
 ## Build
 
@@ -105,6 +125,9 @@ scripts/build-windows.sh      # the four .exe files in build/
 scripts/package-windows.sh    # plus build/PingoSetup-<version>.exe and SHA256SUMS.txt
 go test ./...                 # unit tests
 ```
+
+For Linux, `scripts/build-linux-docker.sh` builds the programs and the .deb, .rpm, Arch and
+.tar.gz packages inside Docker (Ubuntu 22.04), so you need only Docker.
 
 The version comes from `VERSION`. Builds use `GOEXPERIMENT=nogreenteagc`: Go 1.26's new garbage
 collector crashed the service (see PLAN.md).
@@ -129,7 +152,8 @@ It connects only to these places, for these reasons:
 - **Microsoft**, only during installation and only if the WebView2 Runtime is missing: the
   installer runs Microsoft's WebView2 bootstrapper, which downloads the runtime.
 
-Servers, subscriptions, settings and logs stay on your computer in `%ProgramData%\Pingo`.
+Servers, subscriptions, settings and logs stay on your computer in `%ProgramData%\Pingo`
+(Linux: `/var/lib/pingo`).
 Uninstalling asks whether to delete them.
 
 ## License

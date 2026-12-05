@@ -23,14 +23,9 @@ import (
 	"pingo/internal/profile"
 )
 
-const AdapterName = "Pingo"
-
-var (
-	tunPrefix4 = netip.MustParsePrefix("172.18.0.1/30")
-	tunPrefix6 = netip.MustParsePrefix("fdfe:dcba:9876::1/126")
-	tunDNS4    = netip.MustParseAddr("172.18.0.2")
-	tunBcast4  = netip.MustParseAddr("172.18.0.3")
-)
+// AdapterName and the tunnel's addresses (tunPrefix4, tunDNS4, tunBcast4) are set per OS
+// in addr_*.go.
+var tunPrefix6 = netip.MustParsePrefix("fdfe:dcba:9876::1/126")
 
 type State string
 
@@ -212,6 +207,13 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 
 	// Bring the tunnel up.
 	var ex4, ex6 []netip.Prefix
+	for _, p := range lanPrefixes {
+		if p.Addr().Is4() {
+			ex4 = append(ex4, p)
+		} else {
+			ex6 = append(ex6, p)
+		}
+	}
 	for _, ip := range serverIPs {
 		if ip.Is4() {
 			ex4 = append(ex4, netip.PrefixFrom(ip, 32))

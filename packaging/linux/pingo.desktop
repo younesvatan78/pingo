@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pingo
+GenericName=VPN client
+Comment=Connect to your Xray VPN servers
+Exec=/usr/bin/pingo
+Icon=pingo
+Terminal=false
+Categories=Network;
+Keywords=VPN;Xray;VLESS;proxy;
+StartupWMClass=pingo

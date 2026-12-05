@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag like v0.2.0 to build and publish a release. The version is the tag without "v".
+# The windows and linux jobs build in parallel; publish attaches everything to one release.
 #
 # Code signing (SignPath Foundation) runs when the repository variable SIGNPATH_ORGANIZATION_ID
 # is set, together with the variables SIGNPATH_PROJECT_SLUG and SIGNPATH_POLICY_SLUG and the
@@ -17,7 +18,7 @@ permissions:
   actions: read   # SignPath downloads the unsigned artifacts
 
 jobs:
-  release:
+  windows:
     runs-on: ubuntu-24.04
     env:
       SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
@@ -88,14 +89,59 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: build
 
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            build/PingoSetup-${{ env.VERSION }}.exe
+            build/Pingo.exe
+            build/pingo-service.exe
+            build/pingo-tray.exe
+            build/pingoctl.exe
+
+  # The .deb, .rpm, Arch package and .tar.gz, built inside Ubuntu 22.04 (packaging/linux/
+  # builder.Dockerfile) so the window runs on distributions with glibc 2.34 or newer.
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Build and package
+        run: scripts/build-linux-docker.sh
+      - name: Keep the packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            build/pingo_*.deb
+            build/pingo-*.rpm
+            build/pingo-*.pkg.tar.zst
+            build/pingo-*-linux-*.tar.gz
+
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: build
+          merge-multiple: true
+      - name: Version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Checksums
         working-directory: build
         run: |
-          sha256sum "PingoSetup-$VERSION.exe" Pingo.exe pingo-service.exe pingo-tray.exe pingoctl.exe > SHA256SUMS.txt
+          sha256sum "PingoSetup-$VERSION.exe" Pingo.exe pingo-service.exe pingo-tray.exe pingoctl.exe \
+            pingo_*.deb pingo-*.rpm pingo-*.pkg.tar.zst pingo-*-linux-*.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: build
         run: |
           gh release create "$GITHUB_REF_NAME" --title "Pingo $VERSION" --generate-notes \
-            "build/PingoSetup-$VERSION.exe" build/SHA256SUMS.txt
+            "PingoSetup-$VERSION.exe" pingo_*.deb pingo-*.rpm pingo-*.pkg.tar.zst \
+            pingo-*-linux-*.tar.gz SHA256SUMS.txt

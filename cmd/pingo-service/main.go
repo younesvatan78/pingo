@@ -1,7 +1,8 @@
-// pingo-service is the Pingo background service. It runs as LocalSystem so the window never
-// needs admin rights: creating the tunnel adapter, routes and firewall filters happens here.
+// pingo-service is the Pingo background service. It runs as LocalSystem on Windows and as
+// root under systemd on Linux, so the window never needs admin rights: creating the tunnel
+// adapter, routes and firewall filters happens here.
 //
-//	pingo-service install     register and start the Windows service (admin)
+//	pingo-service install     register and start the service (admin/root)
 //	pingo-service uninstall   stop and remove it (admin)
 //	pingo-service run         run in this console (debugging; Ctrl+C to stop)
 //	pingo-service stop        stop the service and wait for it (admin; used by the installer)
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"sync"
 
@@ -31,8 +33,11 @@ const (
 )
 
 func dataDir() string {
-	if pd := os.Getenv("ProgramData"); pd != "" {
-		return filepath.Join(pd, "Pingo")
+	switch {
+	case runtime.GOOS == "windows" && os.Getenv("ProgramData") != "":
+		return filepath.Join(os.Getenv("ProgramData"), "Pingo")
+	case runtime.GOOS == "linux" && os.Geteuid() == 0:
+		return "/var/lib/pingo"
 	}
 	return filepath.Join(os.TempDir(), "pingo-data")
 }

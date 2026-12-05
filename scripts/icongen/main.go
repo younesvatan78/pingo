@@ -2,12 +2,13 @@
 
 // icongen draws the Pingo app icon: a firouzeh (turquoise) rounded square with a white ring
 // and centre dot. It writes app/build/appicon.png (1024 px) and app/build/windows/icon.ico
-// (16-256 px). Run from the repository root: go run scripts/icongen/main.go
+// (16-256 px), plus packaging/linux/icons/pingo-<size>.png for Linux desktops. Run from the repository root: go run scripts/icongen/main.go
 package main
 
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -109,4 +110,9 @@ func main() {
 		ico.Write(p)
 	}
 	os.WriteFile("app/build/windows/icon.ico", ico.Bytes(), 0o644)
+
+	os.MkdirAll("packaging/linux/icons", 0o755)
+	for _, s := range []int{32, 48, 64, 128, 256, 512} {
+		os.WriteFile(fmt.Sprintf("packaging/linux/icons/pingo-%d.png", s), encode(draw(s)), 0o644)
+	}
 }

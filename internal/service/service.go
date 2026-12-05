@@ -264,7 +264,7 @@ func (s *Service) guard() {
 	if want {
 		exe, _ := os.Executable()
 		v4, v6 := engine.TunnelPrefixes()
-		if err := killswitch.Enable(killswitch.Options{ServiceExe: exe, TunnelV4: v4, TunnelV6: v6, AllowLAN: true}); err != nil {
+		if err := killswitch.Enable(killswitch.Options{ServiceExe: exe, Interface: engine.AdapterName, TunnelV4: v4, TunnelV6: v6, AllowLAN: true}); err != nil {
 			s.log.Error("kill switch: could not block", "err", err)
 			return
 		}
