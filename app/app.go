@@ -21,8 +21,19 @@ import (
 type App struct {
 	ctx context.Context
 
-	mu sync.Mutex
-	cl *api.Client
+	mu   sync.Mutex
+	cl   *api.Client
+	link string // what a pingo:// link carried, until the page takes it
+}
+
+// TakeLink returns, once, what the pingo:// link that opened the window carried ("" if
+// none). Links that arrive while the window is open come as a "link" event instead.
+func (a *App) TakeLink() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	l := a.link
+	a.link = ""
+	return l
 }
 
 func NewApp() *App { return &App{} }

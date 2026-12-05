@@ -7,6 +7,7 @@ upgrade | failed-upgrade | 1) exit 0 ;;
 esac
 systemctl daemon-reload >/dev/null 2>&1 || true
 rm -f /run/pingo.sock
+update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
 if [ "$1" = purge ]; then
 	rm -rf /var/lib/pingo
 fi

@@ -36,6 +36,8 @@ service and 4 MB for the tray icon.
 - **Iran direct**: Iranian sites and apps skip the VPN. Pingo uses a daily-updated list of
   Iranian domains and IP ranges ([Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules))
   and Iranian DNS for Iranian names.
+- **One-click links**: a `pingo://` link on a website or in a chat opens Pingo with the
+  subscription ready to add (see [For subscription providers](#for-subscription-providers)).
 - **Fastest server** at connect time, and an optional switch to a working server if yours stops.
 - **Updates** with one click: Pingo downloads new versions in the background and checks their
   signature; you choose when to install. The VPN reconnects by itself afterwards.
@@ -98,9 +100,27 @@ Yes. It fetches subscriptions through your servers when the
 subscription host is filtered, and its Iran direct mode keeps Iranian sites and apps (banks,
 shops, government sites) off the VPN, so they load fast and work normally.
 
+**Can I add a subscription with one click?**
+Yes, if your provider gives you a `pingo://` link: click it and press **Add**. Pingo never adds
+anything from a link without that click.
+
 **Is it free?**
 Yes, free and open source under the GPL-3.0. Pingo is only the client: you need your own
 servers or a subscription from a provider.
+
+## For subscription providers
+
+Give your users a link that opens Pingo with their subscription filled in. Any of these work,
+the same forms other clients use:
+
+```
+pingo://import/https://sub.example.com/s/TOKEN
+pingo://install-config?url=https%3A%2F%2Fsub.example.com%2Fs%2FTOKEN
+```
+
+The `url` may also be a single server link (`vless://`, `vmess://`, `trojan://`, `ss://`,
+`hy2://`, `wireguard://`, `socks://`), percent-encoded in the second form. Pingo shows what the
+link carries, with a reminder to trust its source, and adds it when the user presses **Add**.
 
 ## How it works
 

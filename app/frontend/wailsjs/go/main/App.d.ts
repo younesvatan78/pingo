@@ -36,6 +36,8 @@ export function SetMux(arg1:boolean):Promise<void>;
 
 export function State():Promise<json.RawMessage>;
 
+export function TakeLink():Promise<string>;
+
 export function TestAll():Promise<void>;
 
 export function UpdateRules():Promise<void>;

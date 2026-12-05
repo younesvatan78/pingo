@@ -49,6 +49,8 @@ const setS = (k) => async (v) => { data.settings[k] = v; emit('data', structured
 window.go = { main: { App: {
   State: async () => { if (scen === 'nosvc') throw new Error('no service'); return state() },
   Version: async () => '0.1.0',
+  // ?link=<text> opens the window as a pingo:// link would
+  TakeLink: async () => new URLSearchParams(location.search).get('link') || '',
   InstallUpdate: async () => { await wait(1500); throw new Error('EOF') },
   CheckUpdate: async () => { await wait(800) },
   Connect: async (id) => {

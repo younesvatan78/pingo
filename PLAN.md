@@ -73,8 +73,9 @@ Next, roughly in order:
 3. **Open checks**: SS-2022 at runtime (no link tested yet); failover against a server that really
    dies (Windows Firewall cannot simulate it under sing-tun's WFP filters); a few days of use with
    the old garbage collector to confirm the crash is gone (`%ProgramData%\Pingo\logs\crash.log`).
-4. **Ideas not started**: `pingo://` links to add a subscription in one click, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
-   Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon, auto-update of Pingo itself.
+4. **Ideas not started**: per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
+   Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon, auto-update of Pingo itself, `pingo://` links
+   (`app/deeplink.go`; they only fill in the Add page, tested on Windows and Linux).
 
 ## Auto-update (built 2026-12-05)
 

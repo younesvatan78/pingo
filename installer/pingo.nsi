@@ -159,6 +159,13 @@ Section "Pingo" SecMain
   CreateShortcut "$SMPROGRAMS\Pingo.lnk" "$INSTDIR\Pingo.exe"
   CreateShortcut "$DESKTOP\Pingo.lnk" "$INSTDIR\Pingo.exe"
 
+  ; pingo:// links (from a website or a chat) open the window with a subscription or a
+  ; server filled in on the Add page; the user still presses Add.
+  WriteRegStr HKLM "Software\Classes\pingo" "" "URL:Pingo"
+  WriteRegStr HKLM "Software\Classes\pingo" "URL Protocol" ""
+  WriteRegStr HKLM "Software\Classes\pingo\DefaultIcon" "" '"$INSTDIR\Pingo.exe",0'
+  WriteRegStr HKLM "Software\Classes\pingo\shell\open\command" "" '"$INSTDIR\Pingo.exe" "%1"'
+
   WriteUninstaller "$INSTDIR\Uninstall Pingo.exe"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "Pingo"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
@@ -194,6 +201,7 @@ Section "Uninstall"
   Pop $0
 
   DeleteRegValue HKLM "${RUN_KEY}" "Pingo"
+  DeleteRegKey HKLM "Software\Classes\pingo"
   Delete "$SMPROGRAMS\Pingo.lnk"
   Delete "$DESKTOP\Pingo.lnk"
 

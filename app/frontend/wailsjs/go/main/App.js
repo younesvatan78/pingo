@@ -70,6 +70,10 @@ export function State() {
   return window['go']['main']['App']['State']();
 }
 
+export function TakeLink() {
+  return window['go']['main']['App']['TakeLink']();
+}
+
 export function TestAll() {
   return window['go']['main']['App']['TestAll']();
 }

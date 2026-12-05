@@ -27,6 +27,7 @@
   let toast = $state(null)       // { text, kind: 'ok' | 'error' }
   let now = $state(Date.now())
   let addText = $state('')
+  let fromLink = $state(false)  // the Add page was opened by a pingo:// link
   let dnsText = $state('')
   let iranDnsText = $state('')
   let rules = $state('')          // Iran rules download time (ISO), '' if none
@@ -59,7 +60,7 @@
     if (!parts.length) return null
     if (parts.length === 1 && /^https?:\/\//i.test(parts[0])) return { ok: true, text: t.addSub }
     const n = parts.filter((p) => /^(vless|vmess|trojan|ss|hysteria2|hy2|wireguard|wg|socks|socks5):\/\//i.test(p)).length
-    return n ? { ok: true, text: t.addLinks(num(n)) } : { ok: false, text: t.addUnknown }
+    return n ? { ok: true, text: t.addLinks(n, num(n)) } : { ok: false, text: t.addUnknown }
   })
 
   function apply(s) {
@@ -94,11 +95,13 @@
   onMount(() => {
     load()
     Pingo.Version().then((v) => (appVersion = v)).catch(() => {})
+    Pingo.TakeLink().then((l) => l && openLink(l)).catch(() => {})
     const offs = [
       EventsOn('state', apply),
       EventsOn('status', onStatus),
       EventsOn('data', (d) => (data = d)),
       EventsOn('service', (up) => { service = up; if (up) load() }),
+      EventsOn('link', openLink),
     ]
     const timer = setInterval(() => (now = Date.now()), 1000)
     const closeMenu = (e) => { if (menu && !e.target.closest?.('.menu-wrap')) { menu = ''; armed = '' } }
@@ -180,8 +183,18 @@
     run(() => Pingo.Delete(id))
   }
 
+  // A pingo:// link only fills in the Add page; the user still presses Add.
+  function openLink(text) {
+    menu = ''
+    armed = ''
+    addText = text
+    fromLink = true
+    view = 'add'
+  }
+
   async function openAdd() {
     view = 'add'
+    fromLink = false
     addText = ''
     try {
       const clip = (await ClipboardGetText())?.trim() ?? ''
@@ -521,7 +534,7 @@
       <h1 class="page">{t.addTitle}</h1>
     </header>
     <section class="page-body">
-      <p class="lead">{t.addHint}</p>
+      <p class="lead">{fromLink ? t.addFromLink : t.addHint}</p>
       <div class="input-box">
         <!-- svelte-ignore a11y_autofocus -->
         <textarea dir="ltr" bind:value={addText} rows="7" spellcheck="false" autofocus aria-label={t.addTitle}

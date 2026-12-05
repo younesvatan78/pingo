@@ -15,6 +15,7 @@ if [ "${1:-}" = --uninstall ]; then
 	rm -f /usr/local/bin/pingo /usr/local/bin/pingo-service /usr/local/bin/pingo-tray /usr/local/bin/pingoctl
 	rm -f /usr/local/share/applications/pingo.desktop /etc/xdg/autostart/pingo-tray.desktop
 	rm -f /usr/local/share/icons/hicolor/*/apps/pingo.png
+	command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/local/share/applications || true
 	echo "Pingo removed. Your servers and settings are still in /var/lib/pingo; delete that folder to remove them."
 	exit 0
 fi
@@ -29,6 +30,7 @@ for f in icons/pingo-*.png; do
 	s=${f#icons/pingo-}; s=${s%.png}
 	install -Dm644 "$f" "/usr/local/share/icons/hicolor/${s}x${s}/apps/pingo.png"
 done
+command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/local/share/applications || true
 /usr/local/bin/pingo-service install
 command -v nft >/dev/null || echo "Note: install nftables to use the kill switch."
 echo "Pingo installed. Open it from your applications menu; the tray icon starts at your next sign-in (or run pingo-tray now)."

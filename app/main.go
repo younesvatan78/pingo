@@ -4,6 +4,7 @@ package main
 
 import (
 	"embed"
+	"os"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -21,6 +22,7 @@ var icon []byte
 
 func main() {
 	app := NewApp()
+	app.link = linkFromArgs(os.Args[1:])
 	err := wails.Run(&options.App{
 		Title:     "Pingo",
 		Width:     400,
@@ -35,9 +37,13 @@ func main() {
 		OnStartup:        app.startup,
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "pingo-vpn-window-6f1d2c",
-			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
+			// Opening Pingo again, or a pingo:// link, brings this window forward.
+			OnSecondInstanceLaunch: func(d options.SecondInstanceData) {
 				runtime.WindowUnminimise(app.ctx)
 				runtime.WindowShow(app.ctx)
+				if l := linkFromArgs(d.Args); l != "" {
+					runtime.EventsEmit(app.ctx, "link", l)
+				}
 			},
 		},
 		Windows: &windows.Options{
