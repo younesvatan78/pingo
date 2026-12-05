@@ -41,7 +41,7 @@ Two Go processes:
 - Kill switch (WFP), reconnect after sleep or network change, crash watchdog that
   restores routes and firewall rules.
 
-Later: Clash YAML subs, per-app routing, server chaining, app auto-update.
+Later: Clash YAML subs, per-app routing, server chaining.
 
 ## Low RAM and power
 - `debug.SetMemoryLimit` and GC tuning; load only the geo categories the rules use.
@@ -73,9 +73,8 @@ Next, roughly in order:
 3. **Open checks**: SS-2022 at runtime (no link tested yet); failover against a server that really
    dies (Windows Firewall cannot simulate it under sing-tun's WFP filters); a few days of use with
    the old garbage collector to confirm the crash is gone (`%ProgramData%\Pingo\logs\crash.log`).
-4. **Ideas not started**: `pingo://` links to add a subscription in one click, auto-update of Pingo
-   itself, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
-   Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon.
+4. **Ideas not started**: `pingo://` links to add a subscription in one click, per-app split tunnelling, a macOS version (see below). Done since: UI redesign,
+   Persian (RTL) window (`app/frontend/src/i18n.js`), live summary on the tray icon, auto-update of Pingo itself.
 
 ## Auto-update (built 2026-12-05)
 
@@ -96,7 +95,8 @@ Release signing: CI signs `SHA256SUMS.txt` with `scripts/signsums` and the secre
 repository; losing it means installed copies can no longer verify updates (a new key needs a
 release that installed copies already trust, or a manual reinstall). Tested on Linux 2026-12-05:
 0.1.1 found, downloaded, verified and installed 0.1.2 while connected; back connected in 4 s.
-Not yet tested on Windows.
+Tested on Windows the same day: 0.1.1 installed 0.1.2 silently while connected, back connected
+in 6 s, tray restarted in the user's session.
 
 ## Linux port (built and tested 2026-12-05)
 
