@@ -271,6 +271,9 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 		return fmt.Errorf("routes and firewall: %w", err)
 	}
 
+	// sing-tun calls this only when the default interface really changed: another one
+	// (Wi-Fi <-> Ethernet), or the same one on another network (new addresses, as after
+	// joining another Wi-Fi network). Either way the old server connections are dead.
 	s.ifMon.RegisterCallback(func(i *control.Interface, _ int) {
 		if i != nil {
 			go e.rebind(s, i.Name)
@@ -289,19 +292,19 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 	return nil
 }
 
-// rebind moves xray's server connections to a new physical interface (Wi-Fi <-> Ethernet).
-// Flows on the old xray instance die; the network changed under them anyway.
-func (e *Engine) rebind(s *session, iface string) { e.rebuild(s, iface, false) }
+// rebind moves xray's server connections onto the network now behind iface. Flows on the
+// old xray instance die; the network changed under them anyway.
+func (e *Engine) rebind(s *session, iface string) { e.rebuild(s, iface, true) }
 
-// rebuild starts a fresh xray instance for the session (same server, given interface) and
-// swaps it in. Unless forced, it does nothing when the interface has not changed.
-func (e *Engine) rebuild(s *session, iface string, force bool) {
+// rebuild starts a fresh xray instance for the session (same server, given interface, ""
+// for the current one) and swaps it in.
+func (e *Engine) rebuild(s *session, iface string, network bool) {
 	s.rebindMu.Lock()
 	defer s.rebindMu.Unlock()
-	if iface == "" { // the current interface
+	if iface == "" {
 		iface = s.iface
 	}
-	if iface == AdapterName || (iface == s.iface && !force) {
+	if iface == AdapterName {
 		return
 	}
 	cfg, err := buildConfig(s.pinned, s.opts, iface, s.ipv4Only)
@@ -316,12 +319,15 @@ func (e *Engine) rebuild(s *session, iface string, force bool) {
 	}
 	old := s.h.x.Swap(nx)
 	old.Close()
-	if iface == s.iface {
+	switch {
+	case iface != s.iface:
+		e.log.Info("network changed: rebound to new interface", "from", s.iface, "to", iface)
+		s.iface = iface
+	case network:
+		e.log.Info("network changed: reconnected", "interface", iface)
+	default:
 		e.log.Info("server connection rebuilt", "interface", iface)
-		return
 	}
-	e.log.Info("network changed: rebound to new interface", "from", s.iface, "to", iface)
-	s.iface = iface
 }
 
 // Stop disconnects. Safe to call when not connected.
@@ -431,7 +437,7 @@ func (e *Engine) Refresh() {
 	s := e.sess
 	e.mu.Unlock()
 	if s != nil {
-		e.rebuild(s, "", true)
+		e.rebuild(s, "", false)
 	}
 }
 
