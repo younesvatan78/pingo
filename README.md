@@ -152,7 +152,7 @@ For Linux, `scripts/build-linux-docker.sh` builds the programs and the .deb, .rp
 .tar.gz packages inside Docker (Ubuntu 22.04), so you need only Docker.
 
 The version comes from `VERSION`. Builds use `GOEXPERIMENT=nogreenteagc`: Go 1.26's new garbage
-collector crashed the service (see PLAN.md).
+collector crashed the service.
 
 ## Privacy policy
 

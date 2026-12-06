@@ -1,6 +1,5 @@
 // Package engine runs one full-tunnel session: xray-core in-process, fed by a sing-tun
-// (Wintun) adapter that captures all system traffic. See PLAN.md "M1 spike findings" for
-// why each piece is the way it is.
+// (Wintun) adapter that captures all system traffic.
 package engine
 
 import (
