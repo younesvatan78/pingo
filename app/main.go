@@ -51,6 +51,9 @@ func main() {
 			// A small window gains nothing from GPU compositing; skipping it saves the
 			// WebView2 GPU process (memory and power).
 			WebviewGpuIsDisabled: true,
+			// An app window does not zoom (Ctrl+scroll zoom is off by default; this is the
+			// trackpad pinch).
+			DisablePinchZoom:     true,
 			DisableWindowIcon:    false,
 			WebviewIsTransparent: false,
 		},
