@@ -44,3 +44,17 @@ func TestRate(t *testing.T) {
 		t.Errorf("rate = %q", got)
 	}
 }
+
+func TestFitTooltip(t *testing.T) {
+	route := "All but Iranian sites"
+	short := []string{"Pingo: connected", "Server", route + "   5m"}
+	if got := fitTooltip(short, route); got != strings.Join(short, "\n") {
+		t.Fatalf("short tooltip changed: %q", got)
+	}
+	long := []string{"Pingo: connected", strings.Repeat("n", 40), "↓ 1.2 MB/s   ↑ 300 KB/s   560 ms",
+		route + "   2h 15m", "⚠ " + strings.Repeat("w", 40)}
+	got := fitTooltip(long, route)
+	if strings.Contains(got, route) || !strings.HasSuffix(got, strings.Repeat("w", 40)) {
+		t.Fatalf("route should go, warning stay: %q", got)
+	}
+}

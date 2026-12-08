@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"fyne.io/systray"
 
@@ -129,8 +130,8 @@ func (t *tray) ready() {
 	t.updItem = systray.AddMenuItem("", "Installs the new version; the VPN reconnects by itself")
 	t.updItem.Hide()
 	systray.AddSeparator()
-	t.global = systray.AddMenuItemCheckbox("All traffic through Pingo", "", true)
-	t.bypass = systray.AddMenuItemCheckbox("Iranian sites direct", "", false)
+	t.global = systray.AddMenuItemCheckbox("All via VPN", "", true)
+	t.bypass = systray.AddMenuItemCheckbox("All but Iranian sites", "", false)
 	systray.AddSeparator()
 	t.open = systray.AddMenuItem("Open Pingo", "")
 	t.quit = systray.AddMenuItem("Hide this icon", "Pingo stays connected; open Pingo from your apps menu to get the icon back")
@@ -302,9 +303,9 @@ func (t *tray) sample(s status) {
 // summary is what shows when the pointer rests on the tray icon: the state, the server,
 // live speed and ping, the route, and any subscription warning.
 func (t *tray) summary() string {
-	route := "All traffic"
+	route := "All via VPN"
 	if t.data.Settings.Mode == "bypass-iran" {
-		route = "Iran direct"
+		route = "All but Iranian sites"
 	}
 	var lines []string
 	switch {
@@ -331,7 +332,23 @@ func (t *tray) summary() string {
 	if w := t.data.subWarning(); w != "" && t.service {
 		lines = append(lines, "⚠ "+shorten(w, 40))
 	}
-	return strings.Join(lines, "\n")
+	return fitTooltip(lines, route)
+}
+
+// fitTooltip joins the lines within the 127 characters a Windows tooltip shows, dropping the
+// route line first so a subscription warning at the end is not cut off.
+func fitTooltip(lines []string, route string) string {
+	out := strings.Join(lines, "\n")
+	if len(utf16.Encode([]rune(out))) <= 127 {
+		return out
+	}
+	kept := lines[:0:0]
+	for _, l := range lines {
+		if !strings.HasPrefix(l, route) {
+			kept = append(kept, l)
+		}
+	}
+	return strings.Join(kept, "\n")
 }
 
 // plainName drops flag emoji wherever they are: Windows tooltips show them as two letters.

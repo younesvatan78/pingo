@@ -387,7 +387,7 @@
 
     {#if upd && (upd.ready || !upd.asset)}
       <div class="update" role="status">
-        <span dir="auto">{updating ? t.updating : upd.ready ? t.updateReady(upd.version) : t.updateOut(upd.version)}</span>
+        <span dir="auto">{updating ? t.appUpdating : upd.ready ? t.updateReady(upd.version) : t.updateOut(upd.version)}</span>
         {#if upd.ready}
           <button class="chip strong" disabled={updating} onclick={installUpdate}>{t.updateNow}</button>
         {:else}
@@ -440,11 +440,13 @@
     </section>
 
     {#if service}
-    <div class="route" role="radiogroup" aria-label="Route">
+    <div class="route" role="radiogroup" aria-label={t.route}>
       <button role="radio" aria-checked={mode === 'global'} class:active={mode === 'global'} title={t.routeAllHint}
-        onclick={() => mode !== 'global' && run(() => Pingo.SetMode('global'))}>{@render icon('globe', 16)}{t.routeAll}</button>
+        onclick={() => mode !== 'global' && run(() => Pingo.SetMode('global'))}>
+        <span class="route-name">{@render icon('globe', 16)}{t.routeAll}</span><span class="route-sub">{t.routeAllSub}</span></button>
       <button role="radio" aria-checked={mode === 'bypass-iran'} class:active={mode === 'bypass-iran'} title={t.routeIranHint}
-        onclick={() => mode !== 'bypass-iran' && run(() => Pingo.SetMode('bypass-iran'))}>{@render icon('split', 16)}{t.routeIran}</button>
+        onclick={() => mode !== 'bypass-iran' && run(() => Pingo.SetMode('bypass-iran'))}>
+        <span class="route-name">{@render icon('split', 16)}{t.routeIran}</span><span class="route-sub">{t.routeIranSub}</span></button>
     </div>
     {/if}
 
@@ -535,10 +537,11 @@
     </header>
     <section class="page-body">
       <p class="lead">{fromLink ? t.addFromLink : t.addHint}</p>
+      {#if !fromLink}<p class="lead kinds">{t.addKinds}</p>{/if}
       <div class="input-box">
         <!-- svelte-ignore a11y_autofocus -->
         <textarea dir="ltr" bind:value={addText} rows="7" spellcheck="false" autofocus aria-label={t.addTitle}
-          placeholder="https://…   or   vless://…"
+          placeholder={t.addPlaceholder}
           onkeydown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && addText.trim() && submitAdd()}></textarea>
         <button class="chip inbox" onclick={async () => (addText = ((await ClipboardGetText()) ?? '').trim())}>{@render icon('paste', 15)}{t.paste}</button>
       </div>
@@ -796,7 +799,8 @@
   .route {
     flex: none;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* the second choice carries the longer name and explanation */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     gap: 4px;
     margin-top: 12px;
     padding: 4px;
@@ -805,10 +809,10 @@
   }
   .route button {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 7px 0;
+    gap: 2px;
+    padding: 7px 8px;
     border-radius: 10px;
     font-size: 13.5px;
     font-weight: 600;
@@ -816,6 +820,9 @@
     transition: background 0.15s, color 0.15s;
   }
   .route button:hover:not(.active) { color: var(--ink); }
+  .route-name { display: flex; align-items: center; gap: 7px; }
+  /* what the choice means, so neither has to be tried to be understood */
+  .route-sub { font-size: 11.5px; font-weight: 500; opacity: 0.75; text-align: center; }
   .route button.active { background: var(--seg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
 
   /* Server list */
@@ -1066,6 +1073,7 @@
   .primary.wide { width: 100%; margin-top: 16px; }
 
   /* Add & settings pages */
+  .lead.kinds { margin-top: -6px; font-size: 12px; opacity: 0.8; }
   .page-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 20px; }
   .page-body.scroll { display: block; }
   .lead { margin: 0 4px 12px; color: var(--ink-2); font-size: 13.5px; }

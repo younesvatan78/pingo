@@ -33,7 +33,7 @@ service and 4 MB for the tray icon.
   updates. If the subscription host is filtered, Pingo fetches it through one of your servers.
 - **Full tunnel**: every app, with DNS kept inside the tunnel and no leaks to your ISP.
   IPv6 works where the server supports it.
-- **Iran direct**: Iranian sites and apps skip the VPN. Pingo uses a daily-updated list of
+- **All but Iranian sites**: Iranian sites and apps open without the VPN. Pingo uses a daily-updated list of
   Iranian domains and IP ranges ([Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules))
   and Iranian DNS for Iranian names.
 - **One-click links**: a `pingo://` link on a website or in a chat opens Pingo with the
@@ -97,7 +97,7 @@ that ignore proxy settings are covered too, and DNS does not leak to your ISP.
 
 **Does it work in Iran?**
 Yes. It fetches subscriptions through your servers when the
-subscription host is filtered, and its Iran direct mode keeps Iranian sites and apps (banks,
+subscription host is filtered, and its "All but Iranian sites" mode keeps Iranian sites and apps (banks,
 shops, government sites) off the VPN, so they load fast and work normally.
 
 **Can I add a subscription with one click?**
@@ -165,11 +165,11 @@ It connects only to these places, for these reasons:
   2606:4700:4700::1111 for IPv6) when you connect, test servers, or while connected, to measure
   ping and notice a dead server.
 - **DNS**: website names are looked up through your server, by default with Google's DNS
-  (`https://8.8.8.8/dns-query`; you can change it in Settings). In Iran direct mode, Iranian
+  (`https://8.8.8.8/dns-query`; you can change it in Settings). In "All but Iranian sites" mode, Iranian
   names are looked up with the Iranian DNS servers 217.218.155.155 and 78.157.42.100 (also
   changeable). To find your server's address before the tunnel is up, Pingo asks your
   computer's own DNS servers, then 1.1.1.1 and 8.8.8.8.
-- **The Iran site list**, only if you use Iran direct: downloaded from GitHub
+- **The list of Iranian sites**, only if you use "All but Iranian sites": downloaded from GitHub
   (`raw.githubusercontent.com`) or jsDelivr (`cdn.jsdelivr.net`) and refreshed every few days.
 - **Updates**: once a day, Pingo checks GitHub (`github.com`, the release download links of
   this repository) for a newer version and downloads it in the background. It installs only
