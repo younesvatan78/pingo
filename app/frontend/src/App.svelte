@@ -58,6 +58,7 @@
   const addKind = $derived.by(() => {
     const parts = addText.split(/\s+/).filter(Boolean)
     if (!parts.length) return null
+    if (/^[[{]/.test(addText.trim()) && addText.includes('"outbounds"')) return { ok: true, text: t.addJson }
     if (parts.length === 1 && /^https?:\/\//i.test(parts[0])) return { ok: true, text: t.addSub }
     const n = parts.filter((p) => /^(vless|vmess|trojan|ss|hysteria2|hy2|wireguard|wg|socks|socks5):\/\//i.test(p)).length
     return n ? { ok: true, text: t.addLinks(n, num(n)) } : { ok: false, text: t.addUnknown }

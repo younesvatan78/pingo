@@ -116,6 +116,9 @@ func Parse(link string) (*Profile, error) {
 // ParseMany parses every link in text (one per line). Lines that are not links are skipped;
 // links that fail to parse are returned as errors alongside the good profiles.
 func ParseMany(text string) ([]*Profile, []error) {
+	if IsXrayJSON([]byte(text)) {
+		return ParseXrayJSON([]byte(text))
+	}
 	var (
 		out  []*Profile
 		errs []error

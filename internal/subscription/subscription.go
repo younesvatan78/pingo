@@ -103,10 +103,18 @@ func Fetch(ctx context.Context, client *http.Client, subURL string) (*Result, er
 	return r, nil
 }
 
-// Decode turns a subscription body into profiles. It accepts SIP008 JSON, a base64-encoded
-// link list, or a plain link list.
+// Decode turns a subscription body into profiles. It accepts Xray JSON configs, SIP008
+// JSON, a base64-encoded link list, or a plain link list.
 func Decode(body []byte) ([]*profile.Profile, []string) {
 	body = bytes.TrimSpace(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
+	if profile.IsXrayJSON(body) {
+		ps, errs := profile.ParseXrayJSON(body)
+		skipped := make([]string, len(errs))
+		for i, e := range errs {
+			skipped[i] = e.Error()
+		}
+		return ps, skipped
+	}
 	if len(body) > 0 && body[0] == '{' {
 		return decodeSIP008(body)
 	}
