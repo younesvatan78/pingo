@@ -128,6 +128,10 @@ func buildConfig(p *profile.Profile, o Options, iface string, ipv4Only bool) ([]
 		"outbounds": outbounds,
 		"dns":       map[string]any{"servers": servers, "queryStrategy": strategy, "tag": "dns-module"},
 		"routing":   map[string]any{"domainStrategy": "AsIs", "rules": rules},
+		// Byte counters on the outbounds: the proxy one is what the VPN server counts
+		// (see flows.go).
+		"stats":  map[string]any{},
+		"policy": map[string]any{"system": map[string]any{"statsOutboundUplink": true, "statsOutboundDownlink": true}},
 	}
 	return json.Marshal(cfg)
 }

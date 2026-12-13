@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
@@ -16,6 +17,8 @@ import (
 	xnet "github.com/xtls/xray-core/common/net"
 	xsession "github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
+
+	"pingo/internal/usage"
 )
 
 // dnsTarget is where port-53 flows are sent; xray's routing hands port 53 to the dns
@@ -32,6 +35,13 @@ type handler struct {
 	dialFail, dnsQueries atomic.Int64
 	broadcast            netip.Addr
 	sniff                bool // read TLS/HTTP/QUIC names so domain rules can route (Bypass Iran)
+
+	usage    *usage.Tracker // per-program data use; nil = not tracked
+	usageOff atomic.Bool    // set if counting hit a bug: the tunnel carries on without it
+	log      *slog.Logger
+	lookups  chan lookupReq
+	flowsMu  sync.Mutex
+	flows    map[*flow]struct{}
 }
 
 // sniffing lets xray read the site name from the first packet for routing only; the
@@ -71,12 +81,19 @@ func xdest(network xnet.Network, a M.Socksaddr) xnet.Destination {
 	return xnet.Destination{Network: network, Address: xnet.IPAddress(a.Addr.AsSlice()), Port: xnet.Port(a.Port)}
 }
 
-func (h *handler) NewConnectionEx(ctx context.Context, conn net.Conn, _, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
+func (h *handler) NewConnectionEx(ctx context.Context, conn net.Conn, source, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
 	onClose = safeClose(onClose) // the system stack passes nil
 	h.tcpOpen.Add(1)
 	defer h.tcpOpen.Add(-1)
+	ups, downs := []*atomic.Int64{&h.up}, []*atomic.Int64{&h.down}
 	if destination.Port == 53 {
 		destination = dnsTarget
+	} else {
+		var f *flow
+		if f, ctx = h.newFlow(ctx, "tcp", source, nil); f != nil {
+			defer h.endFlow(f)
+			ups, downs = append(ups, &f.up), append(downs, &f.down)
+		}
 	}
 	remote, err := core.Dial(h.dialCtx(ctx, destination.Port), h.x.Load(), xdest(xnet.Network_TCP, destination))
 	if err != nil {
@@ -85,7 +102,7 @@ func (h *handler) NewConnectionEx(ctx context.Context, conn net.Conn, _, destina
 		onClose(err)
 		return
 	}
-	counted := bufio.NewInt64CounterConn(conn, []*atomic.Int64{&h.up}, []*atomic.Int64{&h.down})
+	counted := bufio.NewInt64CounterConn(conn, ups, downs)
 	err = bufio.CopyConn(ctx, counted, remote)
 	conn.Close()
 	remote.Close()
@@ -96,7 +113,7 @@ func (h *handler) NewConnectionEx(ctx context.Context, conn net.Conn, _, destina
 // core.Dial (closing it ends the session; core.DialUDP would leave each session and its
 // server connection alive for a minute), and writes replies back with the destination the
 // app used, so rewritten DNS needs no address mapping.
-func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, _, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
+func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, source, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
 	onClose = safeClose(onClose)
 	h.udpOpen.Add(1)
 	defer h.udpOpen.Add(-1)
@@ -105,6 +122,8 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 	var (
 		mu       sync.Mutex
 		sessions = map[M.Socksaddr]net.Conn{}
+		flows    = map[M.Socksaddr]*flow{} // per destination, like the xray sessions
+		first    *flow                     // the socket's first flow: its owner is everyone's
 		closed   bool
 		wg       sync.WaitGroup
 	)
@@ -121,24 +140,32 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 		t := time.AfterFunc(10*time.Second, stop)
 		defer t.Stop()
 	}
-	session := func(dst M.Socksaddr) (net.Conn, error) {
+	session := func(dst M.Socksaddr) (net.Conn, *flow, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if closed {
-			return nil, net.ErrClosed
+			return nil, nil, net.ErrClosed
 		}
 		if c := sessions[dst]; c != nil {
-			return c, nil
+			return c, flows[dst], nil
 		}
-		target := dst
+		target, dctx := dst, ctx
+		var f *flow
 		if dst.Port == 53 {
 			target = dnsTarget
+		} else {
+			f, dctx = h.newFlow(ctx, "udp", source, first)
+			if first == nil {
+				first = f
+			}
 		}
-		c, err := core.Dial(h.dialCtx(ctx, target.Port), h.x.Load(), xdest(xnet.Network_UDP, target))
+		c, err := core.Dial(h.dialCtx(dctx, target.Port), h.x.Load(), xdest(xnet.Network_UDP, target))
 		if err != nil {
-			return nil, err
+			h.endFlow(f)
+			return nil, nil, err
 		}
 		sessions[dst] = c
+		flows[dst] = f
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -151,6 +178,9 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 				}
 				out.Truncate(n)
 				h.down.Add(int64(n))
+				if f != nil {
+					f.down.Add(int64(n))
+				}
 				if conn.WritePacket(out, dst) != nil { // takes ownership of out
 					return
 				}
@@ -160,7 +190,7 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 				}
 			}
 		}()
-		return c, nil
+		return c, f, nil
 	}
 
 	for {
@@ -174,13 +204,16 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 		if dst.Port == 53 {
 			h.dnsQueries.Add(1)
 		}
-		c, err := session(dst)
+		c, f, err := session(dst)
 		if err != nil {
 			in.Release()
 			h.dialFail.Add(1)
 			break
 		}
 		h.up.Add(int64(in.Len()))
+		if f != nil {
+			f.up.Add(int64(in.Len()))
+		}
 		_, err = c.Write(in.Bytes())
 		in.Release()
 		if err != nil {
@@ -189,6 +222,11 @@ func (h *handler) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 	}
 	stop()
 	wg.Wait()
+	mu.Lock()
+	for _, f := range flows {
+		h.endFlow(f)
+	}
+	mu.Unlock()
 	onClose(nil)
 }
 

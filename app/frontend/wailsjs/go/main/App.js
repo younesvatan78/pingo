@@ -34,6 +34,10 @@ export function Refresh(arg1) {
   return window['go']['main']['App']['Refresh'](arg1);
 }
 
+export function ResetUsage() {
+  return window['go']['main']['App']['ResetUsage']();
+}
+
 export function Select(arg1) {
   return window['go']['main']['App']['Select'](arg1);
 }
@@ -58,12 +62,20 @@ export function SetKillSwitch(arg1) {
   return window['go']['main']['App']['SetKillSwitch'](arg1);
 }
 
+export function SetLang(arg1) {
+  return window['go']['main']['App']['SetLang'](arg1);
+}
+
 export function SetMode(arg1) {
   return window['go']['main']['App']['SetMode'](arg1);
 }
 
 export function SetMux(arg1) {
   return window['go']['main']['App']['SetMux'](arg1);
+}
+
+export function SetSeenVersion(arg1) {
+  return window['go']['main']['App']['SetSeenVersion'](arg1);
 }
 
 export function State() {
@@ -80,6 +92,10 @@ export function TestAll() {
 
 export function UpdateRules() {
   return window['go']['main']['App']['UpdateRules']();
+}
+
+export function Usage(arg1) {
+  return window['go']['main']['App']['Usage'](arg1);
 }
 
 export function Version() {

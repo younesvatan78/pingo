@@ -25,6 +25,7 @@ import (
 	"pingo/internal/store"
 	"pingo/internal/subscription"
 	"pingo/internal/update"
+	"pingo/internal/usage"
 	"pingo/internal/version"
 )
 
@@ -70,6 +71,8 @@ type Service struct {
 	updMu   sync.Mutex
 	upd     *update.Release // a newer version, once found; Ready once downloaded
 	updDir  string
+
+	usage *usage.Tracker // data use per program
 }
 
 // State is what the window renders: the tunnel status plus servers, subscriptions, settings.
@@ -94,6 +97,8 @@ func New(dataDir string, log *slog.Logger) (*Service, error) {
 	// xray looks up geosite.dat / geoip.dat here.
 	os.Setenv("xray.location.asset", s.geoDir)
 	s.eng = engine.New(log, func(es engine.Status) { s.api.Publish("status", es) })
+	s.usage = usage.Open(filepath.Join(dataDir, "usage.json"))
+	s.eng.SetUsage(s.usage)
 	s.routes()
 	return s, nil
 }
@@ -109,6 +114,7 @@ func (s *Service) Run(ctx context.Context) error {
 	go s.subscriptionLoop(ctx)
 	go s.healthLoop(ctx)
 	go s.updateLoop(ctx)
+	go s.usageSaveLoop(ctx)
 
 	// A marker that exists only while the service runs: finding it at start means the last
 	// run crashed. Then reconnect if it was connected, whatever the start-up setting says:
@@ -155,6 +161,7 @@ func (s *Service) Run(ctx context.Context) error {
 	on := s.eng.Status().State == engine.Connected
 	s.store.UpdateSettings(func(set *store.Settings) { set.WasOn = on })
 	s.eng.Stop()
+	s.usage.Save() // after Stop, which counts what the last connection carried
 	return err
 }
 
@@ -703,6 +710,18 @@ func (s *Service) testLatency(ctx context.Context, ids []string) error {
 func (s *Service) routes() {
 	h := s.api.Handle
 	h("state", func(context.Context, json.RawMessage) (any, error) { return s.state(), nil })
+	h("usage", func(_ context.Context, p json.RawMessage) (any, error) {
+		var q struct {
+			Days int `json:"days"` // the last n days, today included; 0 = since the reset
+		}
+		if len(p) > 0 {
+			if err := json.Unmarshal(p, &q); err != nil {
+				return nil, err
+			}
+		}
+		return s.usage.Report(q.Days), nil
+	})
+	h("resetUsage", func(context.Context, json.RawMessage) (any, error) { return nil, s.usage.Reset() })
 	h("checkUpdate", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return nil, s.checkUpdate(ctx)
 	})
@@ -807,9 +826,14 @@ func (s *Service) routes() {
 			IranDNS     *[]string
 			AutoSwitch  *bool
 			KillSwitch  *bool
+			Lang        *string
+			SeenVersion *string
 		}
 		if err := json.Unmarshal(p, &a); err != nil {
 			return nil, err
+		}
+		if a.Lang != nil && *a.Lang != "en" && *a.Lang != "fa" {
+			return nil, fmt.Errorf("unknown language %q", *a.Lang)
 		}
 		err := s.store.UpdateSettings(func(set *store.Settings) {
 			if a.Mux != nil {
@@ -838,6 +862,12 @@ func (s *Service) routes() {
 			if a.KillSwitch != nil {
 				set.KillSwitch = *a.KillSwitch
 			}
+			if a.Lang != nil {
+				set.Lang = *a.Lang
+			}
+			if a.SeenVersion != nil {
+				set.SeenVersion = *a.SeenVersion
+			}
 		})
 		s.publishData()
 		if a.KillSwitch != nil {
@@ -849,4 +879,20 @@ func (s *Service) routes() {
 		}
 		return nil, err
 	})
+}
+
+// usageSaveLoop keeps data use on disk every minute.
+func (s *Service) usageSaveLoop(ctx context.Context) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return // Run saves once the tunnel is down
+		case <-t.C:
+			if err := s.usage.Save(); err != nil {
+				s.log.Warn("save data use", "err", err)
+			}
+		}
+	}
 }

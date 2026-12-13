@@ -53,6 +53,10 @@ type Settings struct {
 	IranDNS    []string `json:"iranDns,omitempty"` // Bypass Iran resolvers; empty = defaults
 	AutoSwitch bool     `json:"autoSwitch"`        // move to the fastest working server if this one dies
 	KillSwitch bool     `json:"killSwitch"`        // block internet while Pingo should be on but is not
+
+	// The window's: kept here so they survive upgrades and reinstalls.
+	Lang        string `json:"lang,omitempty"`        // "en" or "fa"; empty = from the system
+	SeenVersion string `json:"seenVersion,omitempty"` // the last version whose news was shown
 }
 
 // Data is the whole file.

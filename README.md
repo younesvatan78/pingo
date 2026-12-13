@@ -41,6 +41,9 @@ service and 4 MB for the tray icon.
 - **Fastest server** at connect time, and an optional switch to a working server if yours stops.
 - **Updates** with one click: Pingo downloads new versions in the background and checks their
   signature; you choose when to install. The VPN reconnects by itself afterwards.
+- **Data usage by app**: see which programs used your VPN data (today, the last 7 or 30 days,
+  or since you started counting), and how much went without the VPN. Windows Update and other
+  background parts of Windows show by name, so a subscription that drains fast has an answer.
 - **Kill switch** (optional): if the connection drops, nothing gets out until Pingo reconnects,
   even after a crash or a restart.
 - **Survives** sleep, Wi-Fi changes and switching between Wi-Fi and Ethernet.
@@ -129,7 +132,7 @@ link carries, with a reminder to trust its source, and adds it when the user pre
 | `pingo-service.exe` | A Windows service running as SYSTEM (on Linux, a systemd service running as root). It runs Xray and the tunnel adapter (Wintun on Windows, through sing-tun) and keeps the kill switch filters (WFP on Windows, nftables on Linux). It answers the window and the tray over the named pipe `\\.\pipe\pingo` (on Linux, the socket `/run/pingo.sock`). |
 | `Pingo.exe` | The window (Wails + Svelte, using WebView2). It starts only when opened; closing it does not disconnect. |
 | `pingo-tray.exe` | The notification-area icon: connect, disconnect, route mode, open Pingo. |
-| `pingoctl.exe` | A command-line client for the service (`pingoctl status`, `pingoctl connect`, ...). |
+| `pingoctl.exe` | A command-line client for the service (`pingoctl status`, `pingoctl connect`, `pingoctl data-use`, ...). |
 
 Data lives in `%ProgramData%\Pingo` on Windows and `/var/lib/pingo` on Linux (servers,
 settings, the Iran rules, logs). `pingo-service killswitch-off`, run as administrator (or with
@@ -178,8 +181,9 @@ It connects only to these places, for these reasons:
 - **Microsoft**, only during installation and only if the WebView2 Runtime is missing: the
   installer runs Microsoft's WebView2 bootstrapper, which downloads the runtime.
 
-Servers, subscriptions, settings and logs stay on your computer in `%ProgramData%\Pingo`
-(Linux: `/var/lib/pingo`).
+Servers, subscriptions, settings, logs and data usage by app stay on your computer in
+`%ProgramData%\Pingo` (Linux: `/var/lib/pingo`). To count data usage by app, Pingo looks up which
+program owns each connection on your computer; that list is never sent anywhere.
 Uninstalling asks whether to delete them.
 
 ## License

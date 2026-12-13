@@ -28,7 +28,7 @@ let data = {
       lastError: scen === 'error' ? 'Get "https://sub.example.org/x": dial tcp: i/o timeout' : '' },
   ],
   settings: { selectedId: scen === 'empty' ? '' : (q.get('sel') || 'a1'), mux: false, autoConnect: true, mode: 'bypass-iran',
-    autoSwitch: true, killSwitch: scen === 'blocking' },
+    autoSwitch: true, killSwitch: scen === 'blocking', seenVersion: q.get('seen') ?? '0.2.3' },
 }
 let status = { state: 'disconnected', ipv6: false, up: 0, down: 0 }
 if (scen === 'on') status = { state: 'connected', profile: '🇩🇪 Server One', serverIp: '203.0.113.24', ipv6: true,
@@ -48,11 +48,25 @@ const setS = (k) => async (v) => { data.settings[k] = v; emit('data', structured
 
 window.go = { main: { App: {
   State: async () => { if (scen === 'nosvc') throw new Error('no service'); return state() },
-  Version: async () => '0.1.0',
+  Version: async () => q.get('ver') || '0.1.0',
   // ?link=<text> opens the window as a pingo:// link would
   TakeLink: async () => new URLSearchParams(location.search).get('link') || '',
   InstallUpdate: async () => { await wait(1500); throw new Error('EOF') },
   CheckUpdate: async () => { await wait(800) },
+  Usage: async (days) => {
+    const f = days === 1 ? 0.12 : days === 7 ? 0.8 : days === 30 ? 1 : 1.3
+    const k = (n) => Math.round(n * f)
+    return { since: days === 0 ? iso(41 * day) : new Date(new Date().setHours(0, 0, 0, 0) - ((days || 1) - 1) * day).toISOString(),
+      vpnUp: k(0.61e9), vpnDown: k(8.93e9), pingoUp: k(14e6), pingoDown: k(31e6), apps: [
+      { key: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', name: 'Google Chrome', vpnUp: k(0.31e9), vpnDown: k(5.1e9), directUp: k(21e6), directDown: k(0.64e9) },
+      { key: 'win:update', name: 'Windows Update', kind: 'service', vpnUp: k(9e6), vpnDown: k(2.2e9) },
+      { key: 'C:\\Users\\x\\AppData\\Roaming\\Telegram Desktop\\Telegram.exe', name: 'Telegram Desktop', vpnUp: k(0.21e9), vpnDown: k(1.02e9) },
+      { key: 'svc:wpnservice', name: 'Windows Push Notifications System Service', kind: 'service', vpnUp: k(6e6), vpnDown: k(0.42e9) },
+      { key: '?', name: '', vpnUp: k(2e6), vpnDown: k(9e6) },
+      { key: 'C:\\Program Files\\Bank\\bank.exe', name: 'bank', vpnUp: 0, vpnDown: 0, directUp: k(3e6), directDown: k(41e6) },
+    ] }
+  },
+  ResetUsage: async () => { await wait(300) },
   Connect: async (id) => {
     const s = data.servers.find((x) => x.id === id)
     status = { state: 'connecting', profile: s?.profile.name || 'Fastest' }; emit('status', status)
@@ -68,7 +82,7 @@ window.go = { main: { App: {
   Delete: async (id) => { data.servers = data.servers.filter((s) => s.id !== id); data.subscriptions = data.subscriptions.filter((s) => s.id !== id); emit('data', structuredClone(data)) },
   Refresh: async () => { await wait(1000) },
   SetMode: setS('mode'), SetMux: setS('mux'), SetAutoConnect: setS('autoConnect'), SetAutoSwitch: setS('autoSwitch'),
-  SetKillSwitch: setS('killSwitch'), SetDoH: setS('doh'), SetIranDNS: async (v) => setS('iranDns')(v ? v.split(/[ ,]+/) : []),
+  SetKillSwitch: setS('killSwitch'), SetLang: setS('lang'), SetSeenVersion: setS('seenVersion'), SetDoH: setS('doh'), SetIranDNS: async (v) => setS('iranDns')(v ? v.split(/[ ,]+/) : []),
   UpdateRules: async () => { await wait(800) },
   Logs: async () => Array.from({ length: 30 }, (_, i) => `2026-12-04 10:${String(i).padStart(2, '0')}:12 INFO connected server="Server One" ip=203.0.113.24 latency=184ms`),
 } } }

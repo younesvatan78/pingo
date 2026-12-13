@@ -199,6 +199,16 @@ func (a *App) Logs() ([]string, error) {
 	return lines, err
 }
 
+// SetLang keeps the window's language ("en" or "fa") with the service's settings.
+func (a *App) SetLang(lang string) error {
+	return a.call(5*time.Second, "updateSettings", map[string]any{"lang": lang}, nil)
+}
+
+// SetSeenVersion records that the news of version v was shown.
+func (a *App) SetSeenVersion(v string) error {
+	return a.call(5*time.Second, "updateSettings", map[string]any{"seenVersion": v}, nil)
+}
+
 func (a *App) SetKillSwitch(on bool) error {
 	return a.call(10*time.Second, "updateSettings", map[string]any{"killSwitch": on}, nil)
 }
@@ -209,6 +219,16 @@ func (a *App) InstallUpdate() error { return a.call(30*time.Second, "installUpda
 
 // CheckUpdate looks for a newer Pingo now (and downloads it).
 func (a *App) CheckUpdate() error { return a.call(10*time.Minute, "checkUpdate", nil, nil) }
+
+// Usage is data use per program over the last days (today included; 0 = since the last
+// reset), as usage.Report.
+func (a *App) Usage(days int) (json.RawMessage, error) {
+	var raw json.RawMessage
+	err := a.call(5*time.Second, "usage", map[string]int{"days": days}, &raw)
+	return raw, err
+}
+
+func (a *App) ResetUsage() error { return a.call(5*time.Second, "resetUsage", nil, nil) }
 
 // Version is the Pingo version this window was built as.
 func (a *App) Version() string { return version.Version }

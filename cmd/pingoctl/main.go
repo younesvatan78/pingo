@@ -23,6 +23,7 @@ import (
 
 	"pingo/internal/api"
 	"pingo/internal/store"
+	datause "pingo/internal/usage"
 )
 
 // state mirrors service.State without importing the service (and with it all of xray).
@@ -120,6 +121,40 @@ func main() {
 			}
 		}
 		check(cl.Call(ctx, "updateSettings", p, nil))
+	case "data-use":
+		if arg(0) == "reset" {
+			check(cl.Call(ctx, "resetUsage", nil, nil))
+			fmt.Println("counting from now")
+			break
+		}
+		sz, days := size, 0
+		for i := 0; arg(i) != ""; i++ {
+			switch a := arg(i); a {
+			case "bytes":
+				sz = func(b int64) string { return fmt.Sprint(b) }
+			case "today":
+				days = 1
+			default:
+				if _, err := fmt.Sscan(a, &days); err != nil {
+					usage()
+				}
+			}
+		}
+		var r datause.Report
+		check(cl.Call(ctx, "usage", map[string]int{"days": days}, &r))
+		fmt.Printf("through the VPN since %s: %s down, %s up\n", r.Since.Local().Format("2006-01-02 15:04"), sz(r.VPNDown), sz(r.VPNUp))
+		for _, a := range r.Apps {
+			name := a.Name
+			if a.Key == "?" {
+				name = "(not identified)"
+			}
+			fmt.Printf("  %-40.40s vpn %10s down %10s up", name, sz(a.VPNDown), sz(a.VPNUp))
+			if a.DirectUp+a.DirectDown > 0 {
+				fmt.Printf("   direct %s down %s up", sz(a.DirectDown), sz(a.DirectUp))
+			}
+			fmt.Println()
+		}
+		fmt.Printf("  %-40.40s vpn %10s down %10s up\n", "Pingo itself (DNS, checks)", sz(r.PingoDown), sz(r.PingoUp))
 	case "logs":
 		var lines []string
 		check(cl.Call(ctx, "logs", nil, &lines))
@@ -229,6 +264,6 @@ func fail(err error) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: pingoctl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch | logs | update-rules | update [install]")
+	fmt.Fprintln(os.Stderr, "usage: pingoctl status | add-sub URL | add LINK | refresh [ID] | test [ID...] | connect [ID] | disconnect | select ID | delete ID | set k=v... | watch | logs | data-use [today|DAYS] [bytes] | data-use reset | update-rules | update [install]")
 	os.Exit(2)
 }

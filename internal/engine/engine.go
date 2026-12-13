@@ -20,6 +20,7 @@ import (
 	_ "github.com/xtls/xray-core/main/distro/all" // register every xray protocol and transport
 
 	"pingo/internal/profile"
+	"pingo/internal/usage"
 )
 
 // AdapterName and the tunnel's addresses (tunPrefix4, tunDNS4, tunBcast4) are set per OS
@@ -68,9 +69,10 @@ type Engine struct {
 	log      *slog.Logger
 	onChange func(Status)
 
-	mu   sync.Mutex // guards st and sess
-	st   Status
-	sess *session
+	mu    sync.Mutex // guards st, sess and usage
+	st    Status
+	sess  *session
+	usage *usage.Tracker
 }
 
 type session struct {
@@ -136,7 +138,8 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 	e.mu.Unlock()
 	e.set(func(*Status) {})
 
-	s := &session{opts: o, h: &handler{broadcast: tunBcast4, sniff: o.Mode == ModeBypassIran}}
+	s := &session{opts: o, h: &handler{broadcast: tunBcast4, sniff: o.Mode == ModeBypassIran,
+		usage: e.usage, log: e.log, lookups: make(chan lookupReq, 1024), flows: map[*flow]struct{}{}}}
 	defer func() {
 		if err != nil {
 			s.close()
@@ -266,6 +269,7 @@ func (e *Engine) Start(ctx context.Context, o Options) (err error) {
 	if err = s.stack.Start(); err != nil {
 		return fmt.Errorf("network stack: %w", err)
 	}
+	go s.h.usageLoop(sctx)
 	if err = s.tun.Start(); err != nil {
 		return fmt.Errorf("routes and firewall: %w", err)
 	}
@@ -318,6 +322,7 @@ func (e *Engine) rebuild(s *session, iface string, network bool) {
 	}
 	old := s.h.x.Swap(nx)
 	old.Close()
+	s.h.takeVPN(old) // what it carried since the last flush
 	switch {
 	case iface != s.iface:
 		e.log.Info("network changed: rebound to new interface", "from", s.iface, "to", iface)
@@ -358,7 +363,9 @@ func (s *session) close() {
 	}
 	if x := s.h.x.Load(); x != nil {
 		x.Close()
+		s.h.takeVPN(x)
 	}
+	s.h.flushFlows(true)
 	if s.ifMon != nil {
 		s.ifMon.Close()
 	}

@@ -90,12 +90,43 @@
   }
 
   async function load() {
-    try { apply(await Pingo.State()); service = true } catch { service = false }
+    try { apply(await Pingo.State()); service = true; return true } catch { service = false; return false }
+  }
+
+  // The language is kept with the service's settings, so upgrades and reinstalls keep it.
+  // (Before 0.2.4 it lived only in the window's storage: move it over once.)
+  function syncLang() {
+    const l = data.settings?.lang
+    if (l === 'en' || l === 'fa') lang = l
+    else if (savedLang === 'en' || savedLang === 'fa') Pingo.SetLang(savedLang).catch(() => {})
+  }
+  function chooseLang(l) {
+    lang = l
+    Pingo.SetLang(l).catch(() => {})
+  }
+
+  // What's new: shown once, the first time the window opens after an upgrade.
+  let news = $state('')  // the version whose news is open
+  function checkNews(v) {
+    if (!/^\d+\.\d+\.\d+$/.test(v)) return  // a development build
+    const set = data.settings || {}
+    if (set.seenVersion === v) return
+    const upgraded = set.seenVersion || data.servers?.length || data.subscriptions?.length
+    if (upgraded && t.news[v]) news = v
+    else Pingo.SetSeenVersion(v).catch(() => {})  // a fresh install, or nothing to tell
+  }
+  function closeNews() {
+    Pingo.SetSeenVersion(news).catch(() => {})
+    news = ''
   }
 
   onMount(() => {
-    load()
-    Pingo.Version().then((v) => (appVersion = v)).catch(() => {})
+    const loaded = load()
+    loaded.then((ok) => ok && syncLang())
+    Pingo.Version().then((v) => {
+      appVersion = v
+      loaded.then((ok) => ok && checkNews(v))
+    }).catch(() => {})
     Pingo.TakeLink().then((l) => l && openLink(l)).catch(() => {})
     const offs = [
       EventsOn('state', apply),
@@ -108,7 +139,8 @@
     const closeMenu = (e) => { if (menu && !e.target.closest?.('.menu-wrap')) { menu = ''; armed = '' } }
     const onKey = (e) => {
       if (e.key !== 'Escape') return
-      if (menu) { menu = ''; armed = '' } else if (armed) armed = ''
+      if (news) closeNews()
+      else if (menu) { menu = ''; armed = '' } else if (armed) armed = ''
       else if (view === 'logs') view = 'settings'
       else if (view !== 'home') view = 'home'
     }
@@ -228,6 +260,53 @@
     if (await run(async () => { await Pingo.UpdateRules(); return true }, 'rules')) say(t.rulesDone)
   }
 
+  // Data use by app: read every two seconds while the page is open.
+  let use = $state(null)
+  let useDays = $state(Number(localStorage.getItem('pingo.usageDays') ?? 7))
+  async function loadUsage() {
+    const days = useDays
+    try {
+      const r = await Pingo.Usage(days)
+      if (days === useDays) use = r
+    } catch {}
+  }
+  function setUseDays(n) {
+    useDays = n
+    localStorage.setItem('pingo.usageDays', String(n))
+    loadUsage()
+  }
+  function openUsage() {
+    armed = ''
+    view = 'usage'
+    loadUsage()
+  }
+  $effect(() => {
+    if (view !== 'usage') return
+    const id = setInterval(loadUsage, 2000)
+    return () => clearInterval(id)
+  })
+  async function resetUsage() {
+    if (armed !== 'usage') { armed = 'usage'; return }
+    armed = ''
+    if (await run(async () => { await Pingo.ResetUsage(); return true })) { say(t.usageResetDone); loadUsage() }
+  }
+  const useRows = $derived.by(() => {
+    if (!use) return []
+    const rows = (use.apps || []).map((a) => ({
+      key: a.key,
+      name: a.key === '?' ? t.usageUnknown : t.winApps[a.key] || a.name || a.key,
+      hint: a.key === '?' ? t.usageUnknownHint : a.kind === 'service' ? t.usageWindows : '',
+      vpn: (a.vpnUp || 0) + (a.vpnDown || 0),
+      direct: (a.directUp || 0) + (a.directDown || 0),
+    }))
+    const pingo = (use.pingoUp || 0) + (use.pingoDown || 0)
+    if (pingo > 0) rows.push({ key: 'pingo', name: t.usagePingo, hint: t.usagePingoHint, vpn: pingo, direct: 0 })
+    rows.sort((a, b) => b.vpn - a.vpn || b.direct - a.direct)
+    return rows.filter((r) => r.vpn + r.direct > 0)
+  })
+  const useTop = $derived(Math.max(1, ...useRows.map((r) => r.vpn)))
+  const useSince = $derived(use?.since ? new Date(use.since).toLocaleDateString(lang === 'fa' ? 'fa-IR' : undefined, { day: 'numeric', month: lang === 'fa' ? 'long' : 'short' }) : '')
+
   async function openLogs() {
     view = 'logs'
     logLines = (await run(() => Pingo.Logs())) || []
@@ -302,6 +381,8 @@
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="ic {name === 'back' || name === 'chev' || name === 'split' ? 'flip' : ''}">
     {#if name === 'settings'}
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
+    {:else if name === 'usage'}
+      <path d="M5 20V12M12 20V5M19 20v-5" />
     {:else if name === 'plus'}
       <path d="M12 5v14M5 12h14"/>
     {:else if name === 'gauge'}
@@ -383,6 +464,7 @@
   {#if view === 'home'}
     <header class="top">
       <span class="brand"><span class="logo" aria-hidden="true"></span>{t.brand}</span>
+      <button class="iconbtn" onclick={openUsage} aria-label={t.usage} title={t.usage}>{@render icon('usage', 20)}</button>
       <button class="iconbtn" onclick={openSettings} aria-label={t.settings} title={t.settings}>{@render icon('settings', 20)}</button>
     </header>
 
@@ -562,8 +644,8 @@
     <section class="page-body scroll">
       <h2 class="sec">{t.secLanguage}</h2>
       <div class="route seg" role="radiogroup" aria-label={t.secLanguage}>
-        <button role="radio" aria-checked={lang === 'en'} class:active={lang === 'en'} onclick={() => (lang = 'en')} lang="en">English</button>
-        <button role="radio" aria-checked={lang === 'fa'} class:active={lang === 'fa'} onclick={() => (lang = 'fa')} lang="fa">فارسی</button>
+        <button role="radio" aria-checked={lang === 'en'} class:active={lang === 'en'} onclick={() => chooseLang('en')} lang="en">English</button>
+        <button role="radio" aria-checked={lang === 'fa'} class:active={lang === 'fa'} onclick={() => chooseLang('fa')} lang="fa">فارسی</button>
       </div>
 
       <h2 class="sec">{t.secConnection}</h2>
@@ -611,6 +693,51 @@
       </div>
     </section>
 
+  {:else if view === 'usage'}
+    <header class="top">
+      <button class="iconbtn" onclick={() => (view = 'home')} aria-label={t.back} title={t.back}>{@render icon('back', 20)}</button>
+      <h1 class="page">{t.usage}</h1>
+    </header>
+    <section class="page-body scroll">
+      <div class="route seg use-range" role="radiogroup" aria-label={t.usage}>
+        {#each t.usageRanges as [n, label] (n)}
+          <button role="radio" aria-checked={useDays === n} class:active={useDays === n} onclick={() => setUseDays(n)}>{label}</button>
+        {/each}
+      </div>
+      {#if use}
+        {@const total = sizeParts((use.vpnUp || 0) + (use.vpnDown || 0))}
+        <div class="use-total">
+          <p class="big"><span class="v">{total.v}</span> <span class="u">{total.u}</span> <span class="what">{t.usageTotal}</span></p>
+          <p class="sub">{t.usageDownUp(bytes(use.vpnDown), bytes(use.vpnUp))}</p>
+          {#if useDays === 0 || useDays > 1}<p class="sub">{t.usageSince(useSince)}</p>{/if}
+        </div>
+        {#if useRows.length}
+          <ul class="group use-list">
+            {#each useRows as r (r.key)}
+              <li class="use-row">
+                <div class="line">
+                  <span class="name" title={r.key.startsWith('svc:') || r.key === '?' || r.key === 'pingo' ? r.name : r.key}><span dir="auto">{r.name}</span></span>
+                  <span class="amt">{bytes(r.vpn)}</span>
+                </div>
+                <div class="bar" aria-hidden="true"><span style="inline-size: {(r.vpn / useTop) * 100}%"></span></div>
+                {#if r.hint || r.direct}
+                  <div class="line small">
+                    <span class="hint">{r.hint}</span>
+                    {#if r.direct}<span class="direct">{t.usageDirect(bytes(r.direct))}</span>{/if}
+                  </div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="use-empty">{t.usageEmpty}</p>
+        {/if}
+        <p class="use-note">{t.usageNote}</p>
+        <button class="chip use-reset" class:armed={armed === 'usage'} onclick={resetUsage}
+          onblur={() => armed === 'usage' && (armed = '')}>{armed === 'usage' ? t.usageResetConfirm : t.usageReset}</button>
+      {/if}
+    </section>
+
   {:else}
     <header class="top">
       <button class="iconbtn" onclick={() => (view = 'settings')} aria-label={t.back} title={t.back}>{@render icon('back', 20)}</button>
@@ -623,6 +750,18 @@
       {#each logLines as line, i (i)}
         <p class:warn={/\bWARN\b/.test(line)} class:bad={/\bERROR\b/.test(line)}>{line}</p>
       {/each}
+    </div>
+  {/if}
+
+  {#if news && t.news[news]}
+    <div class="news-back" role="presentation" onclick={(e) => e.target === e.currentTarget && closeNews()}>
+      <div class="news" role="dialog" aria-modal="true" aria-labelledby="news-title">
+        <h2 id="news-title">{t.newsTitle(num(news))}</h2>
+        <ul>
+          {#each t.news[news] as item, i (i)}<li>{item}</li>{/each}
+        </ul>
+        <button class="news-ok" onclick={closeNews}>{t.newsOk}</button>
+      </div>
     </div>
   {/if}
 
@@ -1100,6 +1239,67 @@
   .detect { display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; font-size: 13px; color: var(--ink-2); }
   .detect :global(.ic) { color: var(--lapis); }
   .detect.bad { color: var(--saffron); }
+
+  .use-range { margin-bottom: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  .news-back {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgb(0 0 0 / 0.35);
+  }
+  .news {
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 22px 22px 18px;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .news h2 { margin: 0 0 12px; font-size: 18px; font-weight: 700; }
+  .news ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 10px; line-height: 1.5; color: var(--ink-2); }
+  .news-ok {
+    display: block;
+    width: 100%;
+    margin-top: 20px;
+    padding: 11px;
+    border-radius: 12px;
+    text-align: center;
+    font-weight: 650;
+    color: #fff;
+    background: var(--lapis);
+  }
+  .use-total { padding: 6px 4px 18px; }
+  .use-total .big { margin: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .use-total .v { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .use-total .u { font-size: 17px; font-weight: 600; }
+  .use-total .what { font-size: 14px; color: var(--ink-2); }
+  .use-total .sub { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+  .use-row { position: relative; padding: 12px 16px; }
+  .use-row + .use-row::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  .use-row .line { display: flex; align-items: baseline; gap: 12px; }
+  .use-row .name { flex: 1; min-width: 0; display: flex; font-weight: 550; }
+  .use-row .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .use-row .amt { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .use-row .bar { margin-top: 7px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+  .use-row .bar span { display: block; height: 100%; border-radius: 2px; background: var(--lapis); }
+  .use-row .small { margin-top: 5px; font-size: 12px; }
+  .use-row .hint { flex: 1; min-width: 0; color: var(--ink-3); }
+  .use-row .direct { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .use-empty { margin: 8px 4px; color: var(--ink-2); line-height: 1.5; }
+  .use-note { margin: 14px 4px 12px; font-size: 12.5px; color: var(--ink-3); line-height: 1.5; }
+  .use-reset { margin-inline-start: 4px; }
+  .use-reset.armed { color: #fff; background: var(--pomegranate); }
 
   h2.sec { margin: 20px 4px 8px; font-size: 13px; font-weight: 650; color: var(--ink-2); }
   h2.sec:first-child { margin-top: 4px; }
